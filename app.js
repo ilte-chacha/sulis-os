@@ -92,6 +92,24 @@ function stats(a){
 }
 function list(a){return a.map(x=>'<div class="row item">'+(x.type==='任务'?btn(x.done?'✓':'○',()=>put({...x,done:!x.done}),x.done?'active':''):'')+btn((x.done?'<s>':'')+esc(x.title)+(x.done?'</s>':'')+'<br><small>'+[x.date,x.priority,x.module,x.category||x.type,x.state,x.minutes!=null?x.minutes+' 分钟':'',x.cents?'¥'+(x.cents/100).toFixed(2):'',x.tags].filter(Boolean).map(esc).join(' · ')+'</small>','习惯'===x.type?()=>edit('习惯',x):()=>edit(x.type,x),'grow')+(x.link?'<a rel=noreferrer target=_blank href="'+esc(x.link)+'">打开 ↗</a>':'')+(x.type==='任务'&&!x.done?btn('次日',()=>put({...x,date:shift(x.date,1)})):'')+'</div>').join('')||'<small>还没有记录</small>'}
 function go(t){page=t;query='';render();scrollTo(0,0)}
+function agenda(daily,week,tasks,start,month,grid,rows){
+ const select=d=>{day=d;render()}
+ const left=daily.filter(x=>!x.done),finished=daily.filter(x=>x.done)
+ const percent=daily.length?Math.round(100*finished.length/daily.length):0
+ const days=Array.from({length:7},(_,i)=>{
+ let d=shift(start,i)
+ return btn('<small>'+'一二三四五六日'[i]+'</small><strong>'+Number(d.slice(-2))+'</strong><i class="'+(week.some(x=>x.date===d&&!x.done)?'dot':'')+'"></i>',()=>select(d),d===day?'active':d===today()?'now':'')
+ }).join('')
+ const entries=a=>a.map(x=>'<div class=entry>'+btn(x.done?'✓':'○',()=>put({...x,done:!x.done}),'tick '+(x.done?'checked':''))+btn('<strong>'+esc(x.title)+'</strong><small><em class="'+x.priority+'">'+x.priority+'</em> '+esc(x.module)+' · '+x.minutes+' 分钟</small>',()=>edit('任务',x),'subject')+(x.done?'':btn('次日',()=>put({...x,date:shift(day,1)}),'later'))+'</div>').join('')
+ const name=rows.find(x=>x.id==='profile')?.title.split(' · ')[0]
+ const hr=new Date().getHours()
+ const title=day===today()?(hr<12?'早上好':hr<18?'下午好':'晚上好')+(name?'，'+esc(name):''):Number(day.slice(5,7))+' 月 '+Number(day.slice(-2))+' 日'
+ return '<section class=agenda><div class="row welcome"><div><h1>'+title+'</h1><small>'+(left.length?'还有 '+left.length+' 项 · 预计 '+sum(left,'minutes')+' 分钟':daily.length?'当天计划已完成':'还没有安排')+'</small></div><div class=ring style="--done:'+percent+'%"><b>'+percent+'%</b></div></div>'+
+ '<article class=calendar><div class=row>'+btn('‹',()=>select(shift(day,-7)))+'<input type=date value="'+day+'">'+btn('›',()=>select(shift(day,7)))+btn('今天',()=>select(today()),'back')+'</div><div class=strip>'+days+'</div></article>'+
+ '<div class=columns><div><div class="row tools"><h2>日程 <small>'+finished.length+'/'+daily.length+'</small></h2>'+btn('导入 JSON',imports,'import')+btn('＋ 添加任务',()=>edit('任务'),'active')+'</div>'+
+ '<article class=todo>'+(daily.length?entries(left)+(finished.length?'<details open><summary>已完成 · '+finished.length+'</summary>'+entries(finished)+'</details>':''):'<div class=empty><img src=sun.png width=46><p>从一件小事开始</p><small>添加任务，或导入每日成长计划</small></div>')+'</article></div>'+
+ '<aside>'+card('成长概览','<small>本周</small><div>'+stats(week)+'</div><small>本月</small><div>'+stats(tasks.filter(x=>x.date.startsWith(month)))+'</div>')+'<details><summary>常用空间</summary>'+grid+'</details></aside></div></section>'
+}
 function render(){
  actions=[]
  $('nav').innerHTML=tabs.map(t=>btn(t,()=>go(t),t===page||t==='空间'&&modules[page]?'active':'')).join('')
@@ -99,7 +117,7 @@ function render(){
  let h='<h1>'+(page==='日程'?(new Date().getHours()<12?'早上好':'你好')+'，'+esc(rows.find(x=>x.id==='profile')?.title||'向阳的你'):page)+'</h1><div class=row>'+btn('‹',()=>{day=shift(day,-1);render()})+'<input type=date value="'+day+'">'+btn('›',()=>{day=shift(day,1);render()})+btn('今天',()=>{day=today();render()})+'</div>'
  const grid='<div class=grid>'+Object.keys(modules).map((m,i)=>btn('<small>0'+(i+1)+'　↗</small><br>'+m,()=>go(m))).join('')+'</div>'
  if(page==='日程'){
- h+=card('计划进度',stats(daily)+'<div class=row>'+btn('＋ 添加任务',()=>edit('任务'),'active')+btn('导入 JSON',imports)+'</div>','hero')+card('任务清单',list(daily))+card('本周',stats(week))+card('本月',stats(tasks.filter(x=>x.date.startsWith(month))))+grid
+ h=agenda(daily,week,tasks,start,month,grid,rows)
  }else if(page==='习惯'){
  h+=card('每日打卡',rows.filter(x=>x.type==='习惯').map(x=>{
  let id=x.id+'@'+day,y=rows.find(r=>r.id===id)
