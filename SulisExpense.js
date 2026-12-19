@@ -1,4 +1,4 @@
-// SulisExpense · 1.2.4
+// SulisExpense · 1.3.6
 const host='https://kenjutratwrpbuhnlnwu.supabase.co', apikey='sb_publishable_0K_DcFY45MroW__AhioNXw_UQ4PFOZL'
 
 const localDay=()=>new Date(Date.now()+28800000).toISOString().slice(0,10)
@@ -24,6 +24,7 @@ async function auth(data){
  set('auth',session)
 }
 
+const expenseCategories=["餐饮","购物","出行","娱乐","其他"]
 async function expense(){
  if(!session)throw Error('请先运行原来的 Sulis 饮水脚本登录')
  const uid=session.user,key='expense.pending.'+uid
@@ -35,9 +36,20 @@ async function expense(){
  if(await a.presentAlert()<0)return
  amount=a.textFieldValue(0)
  }
- const v=String(amount).trim(),cents=Math.round(Number(v)*100)
+ const parts=String(amount).trim().split(/[\s,，]+/)
+ let category=parts[1]
+ if(parts.length>2||category&&!expenseCategories.includes(category))throw Error('请从固定列表选择分类')
+ const v=parts[0],cents=Math.round(Number(v)*100)
  if(!/^\d+(\.\d{1,2})?$/.test(v)||!Number.isSafeInteger(cents)||cents<=0)throw Error('请输入正金额，最多两位小数')
- entry={type:'支出',id:UUID.string(),title:'快捷支出',category:'未分类',date:localDay(),cents}
+ if(!category&&inApp){
+ const picker=new Alert();picker.title='消费分类'
+ for(const label of expenseCategories)picker.addAction(label)
+ picker.addCancelAction('取消')
+ const index=await picker.presentSheet()
+ if(index<0)return
+ category=expenseCategories[index]
+ }
+ entry={type:'支出',id:UUID.string(),title:category||'快捷支出',category:category||'未分类',date:localDay(),cents}
  set(key,entry)
  }else if(args.shortcutParameter!=null&&String(args.shortcutParameter).trim()){
  throw Error('上笔支出尚待同步，本次未录入。请在 Scriptable 单独运行 SulisExpense 重试上笔。')
@@ -56,7 +68,7 @@ async function expense(){
  if(!result.length)continue
  }
  if(get(key,{})?.id===entry.id)set(key,null)
- return '已记录支出 '+amount
+ return '已记录支出 '+amount+' · '+entry.category
  }
  }catch{}
  throw Error(amount+' 待同步，请联网后在 Scriptable 运行 SulisExpense 重试，请勿重复录入。')
@@ -70,3 +82,4 @@ async function runExpense(){
 }
 await runExpense()
 Script.complete()
+

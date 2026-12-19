@@ -1,0 +1,13 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>饮食记录 · Sulis</title>
+<style>body{max-width:480px;margin:6vh auto;padding:22px;background:#faf6ef;color:#423830;font:16px/1.8 system-ui}button{display:block;background:#80573a;color:white;border:0;padding:14px 18px;border-radius:16px;width:100%;font-size:16px}textarea{width:100%;height:160px}small{letter-spacing:2px}li{padding:5px}a{color:inherit}</style>
+<small>SULIS · MEALS</small><h1>豆包饮食记录</h1><button disabled>正在加载</button><textarea hidden readonly></textarea>
+<ol><li>在 iPhone 上复制脚本，在 Scriptable 新建脚本，命名为 <b>SulisMeal</b>，粘贴并保存。保留原来的记账和小组件脚本。</li><li>先运行生活足迹脚本，确认与网页是同一账号。运行 SulisMeal，点「设置豆包密钥」，在安全输入框粘贴方舟密钥。请勿把密钥放进网页、代码或聊天。</li><li>回到习惯 → 饮食 → 选择餐次 → 豆包。选图或输入菜名后会发给火山方舟。核对估算后确认，返回 Sulis 查看。免费额度耗尽可继续手动记录。</li></ol><p>照片不会写入 Sulis 账本。营养数据按照片和描述估算。请保持安心体验模式开启。</p><a href="SulisMeal.js?v=136">查看脚本源文件</a>
+<script>
+const b=document.querySelector('button'),box=document.querySelector('textarea')
+fetch('SulisMeal.js?v=136',{cache:'no-store'}).then(r=>r.text()).then(s=>{
+ if(!s.includes('SulisMeal · 1.3.6'))throw Error()
+ b.disabled=false;b.textContent='复制饮食脚本'
+ b.onclick=async()=>{try{await navigator.clipboard.writeText(s);b.textContent='已复制，请粘贴至 SulisMeal'}catch{box.hidden=false;box.value=s;box.select();b.textContent='请长按下方内容全选并复制'}}
+}).catch(()=>b.textContent='请刷新或打开下方源文件')
+</script></html>
+

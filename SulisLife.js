@@ -1,4 +1,4 @@
-// SULIS LIFE · CLEAR 6 · 中号透明版
+// SULIS LIFE · CLEAR 7 · 中号透明版
 const host='https://kenjutratwrpbuhnlnwu.supabase.co', apikey='sb_publishable_0K_DcFY45MroW__AhioNXw_UQ4PFOZL'
 
 const localDay=()=>new Date(Date.now()+28800000).toISOString().slice(0,10)
@@ -130,7 +130,7 @@ function lifeGlass(rows,dark,compact){
  rect(px-6,compact?19:45,12,1,ink,.85)
  if(!compact){
  text(18,10,180,cached?'SULIS  ·  离线缓存':'S U L I S   ·   M Y  L I F E',8.5,true,'left',sub)
- text(247,9,79,today.slice(5).replace('-',' / '),10,true,'right',sub)
+ text(247,9,79,Number(today.slice(5,7))+'月'+Number(today.slice(8))+'日',10,true,'right',sub)
  }
  text(17,compact?1:28,77,'生活足迹',16,true)
  for(let i=0;i<7;i++)text(cx(i)-10,compact?4:31,20,'一二三四五六日'[i],10,i===pos,'center',i===pos?ink:sub)
@@ -197,7 +197,7 @@ async function main(){
  label.font=Font.boldSystemFont(9)
  label.textColor=new Color(dark?'fffaf3':'322e35',.86)
  top.addSpacer()
- const date=top.addText(today.slice(5).replace('-',' / '))
+ const date=top.addText(Number(today.slice(5,7))+'月'+Number(today.slice(8))+'日')
  date.font=Font.boldSystemFont(11)
  date.textColor=label.textColor
  top.addSpacer(9)
@@ -217,3 +217,4 @@ async function main(){
 }
 await main()
 Script.complete()
+

@@ -92,6 +92,7 @@ function imports(){
  modal('计划 / 备份 / 个人资料',[['json','粘贴 JSON','','area'],['file','或选择 JSON 文件','','file']],async f=>ingest(JSON.parse(f.file.size?await f.file.text():f.json)),btn('读取剪贴板并导入',async()=>{ingest(JSON.parse(await navigator.clipboard.readText()));dialog.close()}))
 }
 const templates={作品集:'背景\n用户痛点\n解决方案\n功能设计\n迭代\n测试结果\n成果',每周复盘:'本周成果\n问题\n遗漏事项\n下周目标',自媒体:'报价\n交付日期\n回款状态\n修改要求'}
+const expenseCategories=["餐饮","购物","出行","娱乐","其他"]
 function edit(type,x={}) {
  if(type==='预算')return
  if(period(x))return periodForm(x)
@@ -104,10 +105,19 @@ function edit(type,x={}) {
  if(types.slice(3,7).includes(type))fields.push(['amount','金额（元）',x.cents?x.cents/100:''])
  if(type==='笔记')fields.push(['category','类型',x.category,modules[m].split(' ')],['tags','标签',x.tags],['link','文件 / 图片 / 来源 HTTPS 链接',x.link,'url'],['state','状态',x.state,['进行中','已完成','归档']])
  if(type==='任务')fields.push(['deadline','外部截止日期（可选）',x.deadline,'date'],['result','成果记录',x.result,'area'])
- if(type==='支出')fields.push(['category','消费分类',x.category||x.title])
+ if(type==='支出'){
+ const old=x.category||x.title
+ const choices=x.id&&old&&!expenseCategories.includes(old)?[old,...expenseCategories]:['请选择分类',...expenseCategories]
+ fields=[['amount','金额（元）',x.cents?x.cents/100:''],['category','消费分类',x.id?old:'请选择分类',choices],['date','消费日期',x.date||day,'date']]
+ }
  if(type==='收入')fields.push(['category','收入分类',incomeName(x.category),incomes])
- fields.push(['notes','备注 / 正文',x.notes??(type==='笔记'?templates[m]:''),'area'])
+ fields.push(['notes',type==='支出'?'备注（选填）':'备注 / 正文',x.notes??(type==='笔记'?templates[m]:''),'area'])
  modal(type,fields,f=>{
+ if(type==='支出'){
+ if(!expenseCategories.includes(f.category)&&!(x.id&&f.category===(x.category||x.title)))throw Error('请选择消费分类')
+ if(!f.date||!(Number(f.amount)>0))throw Error('请填写日期和正金额')
+ f.title=x.id&&x.title&&x.title!==x.category&&x.title!=='快捷支出'?x.title:f.category
+ }
  let r={id:crypto.randomUUID(),module:m,done:false,...x,...f,title:f.title.trim(),type}
  if(type==='任务'){if(!f.minutes)throw Error('请填分钟');r.minutes=Number(f.minutes)}
  if('amount'in f){if(!/^\d+(\.\d{1,2})?$/.test(f.amount))throw Error('请填写最多两位小数');r.cents=Math.round(+f.amount*100)}
@@ -116,9 +126,16 @@ function edit(type,x={}) {
  if(type==='收入'&&r.category==='广告收入'&&db.rows.some(y=>y.type==='合作'&&y.paid===r.date&&y.received===r.cents))throw Error('同日同额合作已计入收入')
  put(validate(r))
  },x.id?(type==='任务'&&!x.done?btn('移到次日',()=>{put({...x,date:shift(x.date,1)});dialog.close()}):'')+btn('删除',()=>{if(confirm('确认删除此记录？')){save(db.rows.filter(a=>a.id!==x.id));dialog.close()}}):'')
+ if(type==='支出'){
+ form.elements.amount.inputMode='decimal'
+ const select=form.elements.category
+ const choices=[...select.options].filter(o=>o.value!=='请选择分类')
+ select.parentElement.outerHTML='<fieldset class=costPick><legend>消费分类</legend>'+choices.map(o=>'<label><input type=radio required name=category value="'+esc(o.value).replaceAll('"','&quot;')+'" '+(o.selected?'checked':'')+'><span>'+esc(o.value)+'</span></label>').join('')+'</fieldset>'
+ form.elements.notes.style.height='66px'
+ }
 }
 const sum=(a,k)=>a.reduce((s,x)=>s+(x[k]||0),0)
-function list(a){return a.map(x=>'<div class="row item">'+(x.type==='任务'?btn(x.done?'✓':'○',()=>flip(x),x.done?'active':''):'')+btn((x.done?'<s>':'')+esc(x.title)+(x.done?'</s>':'')+'<br><small>'+[x.date,x.priority,x.module,x.category||x.type,x.state,x.minutes!=null?x.minutes+' 分钟':'',x.cents?'¥'+(x.cents/100).toFixed(2):'',x.tags].filter(Boolean).map(esc).join(' · ')+'</small>','习惯'===x.type?()=>edit('习惯',x):()=>edit(x.type,x),'grow')+(x.link?'<a rel=noreferrer target=_blank href="'+esc(x.link)+'">打开 ↗</a>':'')+(x.type==='任务'&&!x.done?btn('次日',()=>put({...x,date:shift(x.date,1)})):'')+'</div>').join('')||'<small>还没有记录</small>'}
+function list(a){return a.map(x=>'<div class="row item">'+(x.type==='任务'?btn(x.done?'✓':'○',()=>flip(x),x.done?'active':''):'')+btn((x.done?'<s>':'')+esc(x.title)+(x.done?'</s>':'')+'<br><small>'+[x.date,x.priority,x.type==="支出"?"":x.module,x.type==="支出"&&x.category===x.title?"":x.category||x.type,x.state,x.minutes!=null?x.minutes+' 分钟':'',x.cents?'¥'+(x.cents/100).toFixed(2):'',x.tags].filter(Boolean).map(esc).join(' · ')+'</small>','习惯'===x.type?()=>edit('习惯',x):()=>edit(x.type,x),'grow')+(x.link?'<a rel=noreferrer target=_blank href="'+esc(x.link)+'">打开 ↗</a>':'')+(x.type==='任务'&&!x.done?btn('次日',()=>put({...x,date:shift(x.date,1)})):'')+'</div>').join('')||'<small>还没有记录</small>'}
 function go(t){page=t;query='';render();scrollTo(0,0)}
 let scope=0,priority="",area=""
 const icons=['M3 5h18v16H3z M7 3v4m10-4v4M3 10h18','M4 12l5 5L20 6','M3 5h18v15H3z M3 9h18m-6 5h3','M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z','M12 2a10 10 0 1 0 .01 0 M8 10a4 4 0 1 0 8 0a4 4 0 1 0-8 0 M5 19q7-7 14 0']
@@ -236,7 +253,7 @@ function settings(){
  await request('/auth/v1/logout',{},'POST',session.access_token)
  localStorage.removeItem(key+'-before11');localStorage.removeItem(key+'-before12');localStorage.removeItem(key);setSession(null)
  }):'<p>本机试用区与账号隔离。登录前请先导出，登录后导入。仅在个人设备保存数据。</p>'+btn('登录',()=>auth(false),'active')+btn('注册',()=>auth(true)))+
- card('数据管理 · V1.3.5',(localStorage.getItem(key+'-before12')?btn('导出首次修改前快照',()=>backup(JSON.parse(localStorage.getItem(key+'-before12')).rows)):'')+btn('导出备份',()=>backup())+btn('导入 / 恢复',imports)+btn('清空记录',()=>{if(prompt('会同步清空当前空间。请输入「清空」')==='清空')save([])}))
+ card('数据管理 · V1.3.6',(localStorage.getItem(key+'-before12')?btn('导出首次修改前快照',()=>backup(JSON.parse(localStorage.getItem(key+'-before12')).rows)):'')+btn('导出备份',()=>backup())+btn('导入 / 恢复',imports)+btn('清空记录',()=>{if(prompt('会同步清空当前空间。请输入「清空」')==='清空')save([])}))
 }
 document.onclick=async e=>{let b=e.target.closest('[data-i]');if(b)try{await actions[b.dataset.i]()}catch(err){alert(err.message)}}
 document.body.classList.toggle('dark',localStorage.mode?localStorage.mode==='dark':matchMedia('(prefers-color-scheme: dark)').matches)
@@ -409,7 +426,7 @@ function forecast(r,now=today()){
  if(next<=r.end||next<now)return null
  return {from:from>r.end?from:shift(r.end,1),next}
 }
-const shortDay=d=>d.slice(5).replace('-','/')
+const shortDay=d=>Number(d.slice(5,7))+'月'+Number(d.slice(8))+'日'
 function waterPanel(h){
  if(!h)return ''
  const events=water(db.rows,today()),ml=sum(events,'ml'),goal=h.goal||2000
@@ -524,48 +541,55 @@ function estimateDiet(input){
  }
  return {items,miss,totals,assumptions}
 }
+const mealSlots=['早餐','中餐','晚餐','加餐']
+const mealsOn=d=>db.rows.filter(x=>x.type==='足迹'&&x.hid==='diet'&&x.date===d&&!x.cleared)
+function mealStats(rows){
+ let totals=[0,0,0,0,0],partial=false,count=0
+ for(const x of rows){
+ const ai=Array.isArray(x.nutrients)&&x.nutrients.length===5&&x.nutrients.every(n=>Number.isFinite(n)&&n>=0&&n<=20000)
+ const estimate=ai?null:estimateDiet(x.notes||'')
+ if(!ai&&(!estimate.items.length||estimate.miss.length))partial=true
+ if(ai||estimate.items.length)count++
+ totals=totals.map((n,i)=>n+(ai?x.nutrients:estimate.totals)[i])
+ }
+ return {totals,partial,count}
+}
 function dietForm(h,date=today()){
- const navigate=d=>{if(input.value!==(old?.notes||'')&&!confirm('放弃未保存的饮食修改并切换日期？'))return;dialog.close();dietForm(h,d)}
- const id='dot:diet:'+date,old=db.rows.find(x=>x.id===id)
- modal('饮食 · '+date,[['notes','菜名或食材，逗号或换行分隔',old?.notes||'','area']],f=>{
- if(!f.notes.trim())throw Error('请填写饮食记录')
- put({type:'足迹',id,hid:'diet',date,title:h.title,value:'✓',notes:f.notes.trim()})
- },'<div id="nutrition"></div><details><summary>支持的食物与份量</summary><small>米粥按每碗含熟饭70g，时蔬按混合蔬菜，烤鸭包按小包估算。鸡蛋按每个 50g，米饭按每碗 150g。可直接填 '+Object.keys(dishes).join('、')+'。可加半份、小份或大份（0.5、0.75、1.5 倍），其他食材请填克数。未注明的蔬果按生重，调味和烹调油需另记。</small><p>'+foodTable.map(x=>x[0].split('|')[0]).join('、')+'</p><a target="_blank" rel="noreferrer" href="https://fdc.nal.usda.gov/download-datasets/">USDA SR Legacy · 2018</a></details><div class=row>'+btn('‹ 前一天',()=>navigate(shift(date,-1)))+(date<today()?btn('后一天 ›',()=>navigate(shift(date,1))):'')+(old?btn('删除当天饮食',()=>{if(confirm('删除当天饮食？')){save(db.rows.filter(x=>x.id!==id));dialog.close()}}):'')+'</div>')
- const input=form.elements.notes
- const recent=[...new Set(db.rows.filter(r=>r.type==='足迹'&&r.hid==='diet'&&!r.cleared&&r.date<date&&r.notes)
- .sort((a,b)=>b.date.localeCompare(a.date)).flatMap(r=>r.notes.split(/[，,、；;\n]+/).map(s=>s.trim())).filter(s=>s&&s.length<32&&estimateDiet(s).items.length))].slice(0,6)
- if(recent.length){
- const history=document.createElement('details')
- history.className='recentMeals'
- history.innerHTML='<summary>最近吃过 · 点选添加</summary>'
- for(const name of recent){
- const b=document.createElement('button')
- b.type='button';b.textContent=name
- b.onclick=()=>{input.value+=(input.value.trim()?'，':'')+name;preview()}
- history.append(b)
+ const rows=mealsOn(date),{totals:t,partial,count}=mealStats(rows)
+ const back=()=>dietForm(h,date)
+ const select=(meal,x)=>{
+ const manual=()=>{
+ modal(meal+' · '+shortDay(date),[['notes','食物与份量',x?.notes||'','area']],v=>{
+ if(!v.notes.trim())throw Error('请填写吃了什么')
+ const r={...x,id:x?.id||crypto.randomUUID(),title:'饮食',type:'足迹',hid:'diet',date,meal,notes:v.notes.trim(),value:'✓'}
+ if(x?.notes!==r.notes){delete r.nutrients;delete r.tip}
+ put(r)
+ },'<div id="mealPreview"></div>'+btn('返回全天',back)+(x?btn('删除这条',()=>{if(confirm('删除这条饮食记录？')){dialog.close();save(db.rows.filter(r=>r.id!==x.id));back()}}):''))
+ const field=form.elements.notes
+ field.placeholder='米粥一碗，烤鸭包3个'
+ const recent=[...new Set(db.rows.slice().reverse().filter(r=>r.hid==='diet'&&r.notes&&!r.cleared).map(r=>r.notes).filter(v=>v.length<40&&estimateDiet(v).items.length))].slice(0,4)
+ field.oninput=()=>{
+ const v=estimateDiet(field.value)
+ $('#mealPreview').textContent=x?.nutrients&&field.value===x.notes?'豆包估算 · '+Math.round(x.nutrients[4])+' 千卡。修改食物后会改用本地估算。':(v.items.length?'本地粗估 · '+Math.round(v.totals[4])+' 千卡 ':'')+(v.miss.length?'未计入营养合计：'+v.miss.join('、')+'。仍可保存打卡。':'')
  }
- input.parentElement.after(history)
+ field.oninput()
+ if(recent.length)field.parentElement.insertAdjacentHTML('afterend','<details class=recentMeals><summary>最近吃过</summary>'+recent.map(n=>btn(esc(n),()=>{field.value+=(field.value?'，':'')+n;field.oninput()})).join('')+'</details>')
  }
- input.placeholder='番茄炒蛋，半份米饭，苹果'
- input.parentElement.insertAdjacentHTML('beforebegin','<div class=photoBar><label>拍照识别<input type=file accept="image/*" capture="environment" id=mealCamera></label><label>从相册选<input type=file accept="image/*" id=mealPhoto></label></div><small>仅匹配下方菜品库 · 首次约 150 MB，建议用 Wi-Fi</small><div id=guesses aria-live=polite></div>')
- for(const field of form.querySelectorAll('.photoBar input'))field.onchange=async()=>{
- const fields=form.querySelectorAll('.photoBar input')
- fields.forEach(x=>x.disabled=true)
- try{await guessMeal(field,input,$('#guesses'))}finally{fields.forEach(x=>x.disabled=false)}
+ if(x)return manual()
+ modal(meal+' · '+shortDay(date),[],()=>{},'<div class=mealChoices>'+btn('豆包 · 拍照 / 相册 / 文字',()=>{
+ if(!session)return alert('请先在 Sulis 和 Scriptable 登录同一账号')
+ dialog.close()
+ location.href='scriptable:///run?scriptName=SulisMeal&slot='+mealSlots.indexOf(meal)+'&date='+date
+ },'active')+btn('手动记录',manual)+btn('返回全天',back)+'</div><small>豆包分析会把所选照片或文字发给火山方舟。请先安装 <a href="./meal.html?v=136" target="_blank" rel="noopener">SulisMeal 脚本 ↗</a></small>')
  }
- dialog.scrollTop=0
- function preview(){
- const {items,miss,totals:t,assumptions}=estimateDiet(input.value)
- const tips=[]
- if(items.length){
- tips.push(items.some(x=>/鸡胸|奶|虾|鱼|蛋/.test(x))?'糙米饭配豆腐和西兰花':'鸡蛋全麦三明治配番茄')
- if(t[0]===0)tips.push('搭配西兰花、鹰嘴豆或全谷物增加膳食纤维')
- if(!items.some(x=>/蛋|鸡胸|奶|虾|鱼|豆/.test(x)))tips.push('可搭配鸡蛋、豆腐或鱼作为蛋白质来源')
- if(!items.some(x=>/油|核桃|杏仁|花生|三文鱼/.test(x)))tips.push('可以少量坚果补充不饱和脂肪')
- }
- $('#nutrition').innerHTML=(assumptions.length?'<p>按常见份量粗估 · '+assumptions.join('、')+'。可在菜名前加「半份」或「大份」调整。</p>':'')+(miss.length?'<p><b>未计入估算</b> '+esc(miss.join('、'))+'。暂不支持这些写法，可拆成常见食材。</p>':'')+(items.length?'<small>'+items.join(' · ')+'</small><h3>已识别食物合计 · 约 '+Math.round(t[4])+' 千卡</h3><div class=nutri>'+['膳食纤维','蛋白质','脂肪','碳水'].map((s,i)=>'<div><small>'+s+'</small><br><b>'+t[i].toFixed(1)+' g</b></div>').join('')+'</div>'+(tips.length?'<p>下一餐可选 · '+tips.join('；')+'</p>':'')+'<small>按食材平均值粗估。搭配建议只参考已填食物，不代表全天缺乏或个人需求。</small>':'')
- }
- input.oninput=preview;preview()
+ const tip=rows.slice().reverse().find(r=>str(r.tip))?.tip
+ const groups=mealSlots.concat(rows.some(x=>!mealSlots.includes(x.meal))?['未分餐次']:[])
+ const summary='<section class=mealSum><small>'+(date===today()?'今日':'当日')+'营养摄入 · 估算</small><h2>'+(count?Math.round(t[4])+' 千卡':'暂无估算')+'</h2><div class=nutri>'+['蛋白质','脂肪','碳水','膳食纤维'].map((n,i)=>'<div><small>'+n+'</small><br>'+(count?t[[1,2,3,0][i]].toFixed(1)+'g':'—')+'</div>').join('')+'</div>'+(partial?'<small>有未识别食物，仅汇总已估算部分。</small>':'')+(count?'<p>下一餐参考 · '+esc(tip||'可以试试糙米饭配豆腐和时蔬')+'</p>':'')+'</section>'
+ const nav='<div class=rail>'+btn('‹',()=>dietForm(h,shift(date,-1)))+'<b>'+date.slice(0,4)+'年'+shortDay(date)+'</b>'+(date<today()?btn('›',()=>dietForm(h,shift(date,1))):btn('今天',()=>dietForm(h)))+'</div>'
+ modal('饮食',[],()=>{},nav+summary+groups.map(m=>{
+ const items=rows.filter(x=>m==='未分餐次'?!mealSlots.includes(x.meal):x.meal===m)
+ return '<section class=mealLine><div class=rail><b>'+m+'</b>'+(m==='未分餐次'?'':btn('＋ 添加',()=>select(m)))+'</div>'+items.map(x=>{const v=mealStats([x]);return btn(esc(x.notes||'已记录')+'<small>'+(v.count?'约 '+Math.round(v.totals[4])+' 千卡':'已记录')+' ›</small>',()=>select(m,x),'foodLine')}).join('')+'</section>'
+ }).join(''))
 }
 function sleepStamp(d,t){return Date.parse(d+'T'+t+':00+08:00')}
 function sleepCard(h,tile){
@@ -605,9 +629,8 @@ function life(){
  const check=(h,id)=>{
  if(id==='sleep')return sleepCard(h,tile)
  if(id==='diet'){
- const item=db.rows.find(x=>x.id==='dot:diet:'+today())
- const kcal=estimateDiet(item?.notes||'')
- return tile('diet',h.title,btn('<span>'+(item?'查看 / 补记':'记录饮食')+'</span>',()=>dietForm(h),'tapTile'+(item?' checked':'')),'',btn(kcal.items.length?'约 '+Math.round(kcal.totals[4])+' 千卡':'饮食记录',()=>dietForm(h)))
+ const items=mealsOn(today())
+ return tile('diet',h.title,btn(items.length?'查看 / 补记':'记录饮食',()=>dietForm(h),'tapTile'+(items.length?' checked':'')),'',btn(mealSlots.map(m=>(items.some(r=>r.meal===m)?'●':'○')+m[0]).join(' '),()=>dietForm(h)))
  }
  const v=values(db.rows,h)(today())
  return tile(id,h.title,btn('<span>'+(v?(v==='✓'?'✓ 已打卡':esc(v)):(h.mode==='打卡'||simpleHabit(h)?'打卡':'记录'))+'</span>',()=>detail(h,today()),'tapTile'+(v?' checked':'')),'',id==='other'?btn('···',more):id==='words'?btn(h.goal?'目标 '+h.goal+' 词':'设置目标',()=>wordGoal(h)):'')
@@ -618,7 +641,7 @@ function life(){
  const summary=active?'第 '+duration(recent.date,today())+' 天':p?'下次预计 '+shortDay(p.next):recent?'上次 '+duration(recent.date,recent.end)+' 天':'暂无记录'
  const cycle=tile('cycle','经期',btn('<span>'+summary+'</span>',()=>cycleCalendar(),'tapTile'),btn(active?'结束经期':'开始经期',()=>periodForm(active?recent:{},active),'amount'),btn('经期日历',()=>cycleCalendar()))
  const custom=others.length?check(others[0],'other'):tile('other','习惯',btn('<span>＋ 新增习惯</span>',()=>configure(),'tapTile'),'')
- return '<div class=dailyHome><div class=rail><h1>今日习惯</h1><small>'+today().slice(5).replace('-',' / ')+'</small>'+btn('管理',manage)+'</div><div class=dailyGrid>'+waterCard+singles.map(h=>check(h,h.id)).join('')+cycle+custom+'</div><div class=rail>'+btn('健康记录',()=>go('健康'))+'</div></div>'
+ return '<div class=dailyHome><div class=rail><h1>今日习惯</h1><small>'+shortDay(today())+'</small>'+btn('管理',manage)+'</div><div class=dailyGrid>'+waterCard+singles.map(h=>check(h,h.id)).join('')+cycle+custom+'</div><div class=rail>'+btn('健康记录',()=>go('健康'))+'</div></div>'
 }
 function widgetPrefs(){
  let list=models(db.rows).filter(x=>!x.hidden),picked=chosen(db.rows)
@@ -630,7 +653,7 @@ function widgetPrefs(){
  })
 }
 function widgetHelp(){
- return card('iPhone 小组件','<p><a href="./life.html?v=clear6" target="_blank" rel="noopener">更新中号生活足迹脚本</a></p>'+btn('选择生活足迹展示项',widgetPrefs)+btn('复制 Scriptable 脚本',async()=>{let r=await fetch('./Sulis.js?v=123');if(!r.ok)throw Error('请联网后重试');let code=await r.text();if(!code.includes('Script.complete()'))throw Error('脚本不可用');try{await navigator.clipboard.writeText(code);alert('已复制，粘贴至 Scriptable 新脚本')}catch{modal('全选并复制',[['code','脚本',code,'area']],()=>{})}})+'<p>安装 Scriptable，复制 <a href="./Sulis.js?v=123" target="_blank" rel="noopener">组件脚本</a> 建立 Sulis 脚本并运行登录。小号选 Sulis，中号单独使用上方生活足迹脚本。</p><small>使用同一账号。点小号组件自动记录 200 ml，3 秒内防连点。中号仅展示。撤销在习惯页顶部。系统决定刷新时间。</small><details><summary>小号快速返回桌面（可选）</summary><p>在快捷指令中新建 SulisWater。第一步添加「前往主屏幕」，第二步添加 Scriptable 的 Run Script，选 Sulis，参数选「快捷指令输入」，关闭运行时显示和在 App 中运行（如有）。长按小号组件编辑，Parameter 填 fast。清空参数可恢复普通模式。</p></details><small>首次可能要求授权。</small>')
+ return card('iPhone 小组件','<p><a href="./life.html?v=clear7" target="_blank" rel="noopener">更新中号生活足迹脚本</a></p>'+btn('选择生活足迹展示项',widgetPrefs)+btn('复制 Scriptable 脚本',async()=>{let r=await fetch('./Sulis.js?v=123');if(!r.ok)throw Error('请联网后重试');let code=await r.text();if(!code.includes('Script.complete()'))throw Error('脚本不可用');try{await navigator.clipboard.writeText(code);alert('已复制，粘贴至 Scriptable 新脚本')}catch{modal('全选并复制',[['code','脚本',code,'area']],()=>{})}})+'<p>安装 Scriptable，复制 <a href="./Sulis.js?v=123" target="_blank" rel="noopener">组件脚本</a> 建立 Sulis 脚本并运行登录。小号选 Sulis，中号单独使用上方生活足迹脚本。</p><small>使用同一账号。点小号组件自动记录 200 ml，3 秒内防连点。中号仅展示。撤销在习惯页顶部。系统决定刷新时间。</small><details><summary>小号快速返回桌面（可选）</summary><p>在快捷指令中新建 SulisWater。第一步添加「前往主屏幕」，第二步添加 Scriptable 的 Run Script，选 Sulis，参数选「快捷指令输入」，关闭运行时显示和在 App 中运行（如有）。长按小号组件编辑，Parameter 填 fast。清空参数可恢复普通模式。</p></details><small>首次可能要求授权。</small>')
 }
 let lastDay=today()
 function pulse(){
@@ -666,13 +689,13 @@ function finance(rows,a,month,total,vals){
  const partners=()=>panel('广告合作',ads.map(x=>'<div class="row item">'+btn(esc(x.title)+' · '+money(x.fee/100),()=>{dialog.close();ad(x)},'grow')+(x.stage==='取消'?'已取消':x.received===x.fee?'<small>已到账</small>':btn('确认到账',()=>{dialog.close();receive(x.id)},'active'))+'</div>').join('')||'<small>暂无合作</small>')
  const details=()=>panel(month+' 收支明细',btn('导出本月',()=>backup([...new Set(a.map(x=>x.adIncome?db.rows.find(y=>y.id===x.id):x))]))+'<h3>收入分类</h3>'+incomes.map(c=>'<div class=rail><small>'+c+'</small>'+money(sum(a.filter(x=>x.type==='收入'&&incomeName(x.category)===c),'cents')/100)+'</div>').join('')+'<h3>全部记录</h3>'+list(a))
  const spent=a.filter(x=>x.type==='支出'&&x.date===day)
- const daily=()=>panel(day+' 支出',list(spent)+'<p><a href="./expense.html" target="_blank" rel="noopener">设置 iPhone 快捷记支出 ↗</a></p>')
+ const daily=()=>panel(day+' 支出',list(spent)+'<p><a href="./expense.html?v=136" target="_blank" rel="noopener">设置 iPhone 快捷记支出 ↗</a></p>')
  const box=(n,title,link,open,body)=>card('<em class=P'+n+'>0'+(n+1)+'</em>'+title+btn(link+' ›',open,'more'),body)
  const chart=vals.map((v,i)=>'<i class="'+(i+1===+day.slice(-2)?'selected':'')+'" title="'+(i+1)+'日 '+money(v)+'" style="height:'+Math.max(4,100*v/Math.max(.01,...vals))+'%"></i>').join('')
  const select=d=>{day=d;render()}
  return '<div class=accounts><div class=rail><h1>财务</h1>'+btn('今天',()=>select(today()))+'</div><div class=rail>'+btn('‹',()=>select(shift(day,-1)))+'<input type=date value="'+day+'">'+btn('›',()=>select(shift(day,1)))+'</div>'+
  box(0,'广告合作','全部合作',partners,'<div class=rail><div><small>待到账 · '+due.length+' 笔</small><strong>'+money(due.reduce((s,x)=>s+x.fee-x.received,0)/100)+'</strong></div>'+btn('＋ 新增合作',()=>ad(),'active')+'</div>')+
- box(1,'每日支出','当日明细',daily,'<div class=rail><div><small>'+day.slice(5).replace('-',' / ')+' · '+spent.length+' 笔</small><strong>'+money(sum(spent,'cents')/100)+'</strong></div>'+btn('＋ 支出',()=>edit('支出'),'active')+'</div><div class=spark aria-label="本月每日支出">'+chart+'</div><div class=axis><span>1 日</span><span>本月每日支出</span><span>'+vals.length+' 日</span></div>')+
+ box(1,'每日支出','当日明细',daily,'<div class=rail><div><small>'+shortDay(day)+' · '+spent.length+' 笔</small><strong>'+money(sum(spent,'cents')/100)+'</strong></div>'+btn('＋ 支出',()=>edit('支出'),'active')+'</div><div class=spark aria-label="本月每日支出">'+chart+'</div><div class=axis><span>1 日</span><span>本月每日支出</span><span>'+vals.length+' 日</span></div>')+
  box(2,'月度收支',month+' 明细',details,'<div class=totals>'+['收入','支出','储蓄目标'].map(t=>'<div><small>'+t+'</small><b>'+money(total(t))+'</b></div>').join('')+'</div><div class=rail>'+btn('＋ 收入',()=>edit('收入'))+btn('＋ 储蓄目标',()=>edit('储蓄目标'))+'</div>')+'</div>'
 }
 
@@ -734,53 +757,3 @@ addEventListener('online',()=>sync())
 addEventListener('storage',e=>{if(e.key==='sulisSession'||e.key===key)location.reload()})
 setInterval(()=>{if(!document.hidden&&!dialog.open)sync()},30000)
 if('serviceWorker'in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(reg=>{document.addEventListener('visibilitychange',()=>{if(!document.hidden)reg.update().catch(()=>{})})})
-let visionFrame
-async function guessMeal(field,input,out){
- const file=field.files[0]
- if(!file)return
- field.disabled=true
- out.textContent='正在加载本机模型并识别，首次可能需要几分钟…'
- try{
- const photo=new Image(),url=URL.createObjectURL(file)
- photo.src=url
- try{await photo.decode()}finally{URL.revokeObjectURL(url)}
- const canvas=document.createElement('canvas'),scale=480/Math.max(photo.width,photo.height)
- canvas.width=Math.round(photo.width*scale);canvas.height=Math.round(photo.height*scale)
- canvas.getContext('2d').drawImage(photo,0,0,canvas.width,canvas.height)
- const labels=Object.values(dishes).map(x=>x[0])
- const results=await new Promise((resolve,reject)=>{
- const channel=new MessageChannel(),timer=setTimeout(()=>{channel.port1.close();reject()},180000)
- channel.port1.onmessage=e=>{clearTimeout(timer);channel.port1.close();e.data?resolve(e.data):reject()}
- const run=()=>visionFrame.contentWindow.postMessage({image:canvas.toDataURL('image/jpeg',.8),labels},'*',[channel.port2])
- if(visionFrame)return run()
- visionFrame=document.createElement('iframe')
- visionFrame.hidden=true
- visionFrame.sandbox='allow-scripts'
- visionFrame.referrerPolicy='no-referrer'
- visionFrame.srcdoc=`<meta name="referrer" content="no-referrer"><script>
- let model
- onmessage=async e=>{
- const port=e.ports[0]
- try{
- const {pipeline,env}=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2/dist/transformers.min.js')
- env.allowLocalModels=false;env.useBrowserCache=false;env.backends.onnx.wasm.numThreads=1
- model ||= await pipeline('zero-shot-image-classification','Xenova/clip-vit-base-patch32',{device:'wasm',dtype:'q8'})
- const scores=await model(e.data.image,e.data.labels)
- port.postMessage(scores.slice(0,4).map(x=>x.label))
- }catch{port.postMessage(null)}
- }
- <\/script>`
- visionFrame.onload=run
- document.body.appendChild(visionFrame)
- })
- out.textContent='仅为相似菜名。没有匹配项时，请手动输入。'
- for(const label of results){
- const name=Object.keys(dishes)[labels.indexOf(label)]
- if(!name)continue
- const b=document.createElement('button');b.type='button';b.textContent=name
- b.addEventListener('click',()=>{input.value+=(input.value.trim()?'，':'')+name;input.dispatchEvent(new Event('input'));b.disabled=true})
- out.append(b)
- }
- }catch{out.textContent='识别未成功，可能是模型下载或内存受限。可直接输入菜名。'}
- finally{field.disabled=false;field.value=''}
-}
