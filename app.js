@@ -141,11 +141,10 @@ function render(){
  }else if(page==='习惯'){
  h=life()
  }else if(page==='财务'){
- h+=ledger(rows,month)
  rows=rows.concat(rows.filter(r=>r.type==='合作'&&r.received&&r.paid<=today()).flatMap(r=>{const entry=(date,cents)=>({...r,type:'收入',category:'广告收入',adIncome:true,cents,date});return r.priorAmount?[entry(r.priorPaid,r.priorAmount),entry(r.paid,r.received-r.priorAmount)]:[entry(r.paid,r.received)]}))
  let moneyTypes=['收入','支出','储蓄目标'],a=rows.filter(x=>moneyTypes.includes(x.type)&&x.date.startsWith(month)),total=(t,d='')=>sum(a.filter(x=>x.type===t&&x.date.endsWith(d)),'cents')/100
  let vals=Array.from({length:new Date(Date.UTC(+month.slice(0,4),+month.slice(5),0)).getUTCDate()},(_,i)=>total('支出','-'+String(i+1).padStart(2,'0')))
- h+=card(month+' 月度收支',moneyTypes.map(t=>'<p>'+btn('＋ '+t,()=>edit(t))+'　¥ '+total(t).toFixed(2)+'</p>').join('')+incomes.map(c=>'<small>'+c+'　¥'+(sum(a.filter(x=>x.type==='收入'&&incomeName(x.category)===c),'cents')/100).toFixed(2)+'</small><br>').join('')+'每日支出<div style="display:flex;align-items:end;height:80px;gap:3px">'+vals.map((v,i)=>'<i title="'+(i+1)+'日 ¥'+v+'" style="flex:1;background:#c08c58;height:'+(1+75*v/Math.max(1,...vals))+'px"></i>').join('')+'</div>','hero')+card('明细',btn('导出本月',()=>backup([...new Set(a.map(x=>x.adIncome?db.rows.find(y=>y.id===x.id):x))]))+list(a))
+ h=finance(rows,a,month,total,vals)
  }else if(page==='空间'){
  h+=card('全局搜索', '<input id=q placeholder="搜索记录、标签、归档" value="'+esc(query)+'">'+btn('搜索',()=>{query=$('#q').value;render()})+(query?list(rows.filter(x=>x.type!=='预算'&&JSON.stringify(x).includes(query))):''))+grid
  }else if(modules[page]){
@@ -153,6 +152,7 @@ function render(){
  if(page==='每周复盘')h+=journal(start,week)
  else h+=card('任务',btn('＋ 添加任务',()=>edit('任务'))+list(a))+card('资料与记录',btn('＋ 新建记录',()=>edit('笔记'),'active')+list(rows.filter(x=>x.type==='笔记'&&x.module===page&&x.state!=='归档')))
  }else h+=settings()
+ document.body.classList.toggle('finance',page==='财务')
  document.body.classList.toggle('tracking',page==='习惯')
  $('main').innerHTML=h
  if($('main input'))$('main input').onchange=e=>{if(validDate(e.target.value)){day=e.target.value;render()}}
@@ -227,7 +227,7 @@ function settings(){
  await request('/auth/v1/logout',{},'POST',session.access_token)
  localStorage.removeItem(key+'-before11');localStorage.removeItem(key+'-before12');localStorage.removeItem(key);setSession(null)
  }):'<p>本机试用区与账号隔离。登录前请先导出，登录后导入。仅在个人设备保存数据。</p>'+btn('登录',()=>auth(false),'active')+btn('注册',()=>auth(true)))+
- card('数据管理 · V1.2.5',(localStorage.getItem(key+'-before12')?btn('导出首次修改前快照',()=>backup(JSON.parse(localStorage.getItem(key+'-before12')).rows)):'')+btn('导出备份',()=>backup())+btn('导入 / 恢复',imports)+btn('清空记录',()=>{if(prompt('会同步清空当前空间。请输入「清空」')==='清空')save([])}))
+ card('数据管理 · V1.2.6',(localStorage.getItem(key+'-before12')?btn('导出首次修改前快照',()=>backup(JSON.parse(localStorage.getItem(key+'-before12')).rows)):'')+btn('导出备份',()=>backup())+btn('导入 / 恢复',imports)+btn('清空记录',()=>{if(prompt('会同步清空当前空间。请输入「清空」')==='清空')save([])}))
 }
 document.onclick=async e=>{let b=e.target.closest('[data-i]');if(b)try{await actions[b.dataset.i]()}catch(err){alert(err.message)}}
 document.body.classList.toggle('dark',localStorage.mode?localStorage.mode==='dark':matchMedia('(prefers-color-scheme: dark)').matches)
@@ -458,9 +458,26 @@ function receive(id){
  if(db.rows.some(y=>y.type==='收入'&&y.category==='广告收入'&&y.date===today()&&y.cents===x.fee))return alert('已有同日同额广告收入，请先核对明细')
  if(confirm('确认 '+x.title+' 已到账 ¥'+((x.fee-x.received)/100).toFixed(2)+'？'))put({...x,...(x.received?{priorPaid:x.paid,priorAmount:x.received}:{}),stage:'已结束',paid:today(),received:x.fee})
 }
-function ledger(rows,month){
+function finance(rows,a,month,total,vals){
  const ads=rows.filter(x=>x.type==='合作'),due=ads.filter(x=>!['洽谈','取消'].includes(x.stage)&&x.fee>x.received)
- return card('广告合作','<div class=rail><b>待到账 ¥'+(due.reduce((v,x)=>v+x.fee-x.received,0)/100).toFixed(2)+'</b>'+btn('＋ 新增合作',()=>ad(),'active')+'</div>'+ads.map(x=>'<div class="row item">'+btn(esc(x.title)+' · ¥'+(x.fee/100).toFixed(2),()=>ad(x),'grow')+(x.stage==='取消'?'已取消':x.received===x.fee?'<small>已到账</small>':btn('确认到账',()=>receive(x.id)))+'</div>').join(''))+'<a href="./expense.html" target="_blank" rel="noopener">设置 iPhone 快捷记支出 ↗</a>'
+ const money=n=>'¥'+n.toFixed(2)
+ const panel=(title,html)=>{
+ form.innerHTML='<div class=rail><h2>'+title+'</h2>'+btn('关闭',()=>dialog.close())+'</div>'+html
+ form.onsubmit=e=>e.preventDefault()
+ dialog.showModal()
+ dialog.scrollTop=0
+ }
+ const partners=()=>panel('广告合作',ads.map(x=>'<div class="row item">'+btn(esc(x.title)+' · '+money(x.fee/100),()=>{dialog.close();ad(x)},'grow')+(x.stage==='取消'?'已取消':x.received===x.fee?'<small>已到账</small>':btn('确认到账',()=>{dialog.close();receive(x.id)},'active'))+'</div>').join('')||'<small>暂无合作</small>')
+ const details=()=>panel(month+' 收支明细',btn('导出本月',()=>backup([...new Set(a.map(x=>x.adIncome?db.rows.find(y=>y.id===x.id):x))]))+'<h3>收入分类</h3>'+incomes.map(c=>'<div class=rail><small>'+c+'</small>'+money(sum(a.filter(x=>x.type==='收入'&&incomeName(x.category)===c),'cents')/100)+'</div>').join('')+'<h3>全部记录</h3>'+list(a))
+ const spent=a.filter(x=>x.type==='支出'&&x.date===day)
+ const daily=()=>panel(day+' 支出',list(spent)+'<p><a href="./expense.html" target="_blank" rel="noopener">设置 iPhone 快捷记支出 ↗</a></p>')
+ const box=(n,title,link,open,body)=>card('<em class=P'+n+'>0'+(n+1)+'</em>'+title+btn(link+' ›',open,'more'),body)
+ const chart=vals.map((v,i)=>'<i class="'+(i+1===+day.slice(-2)?'selected':'')+'" title="'+(i+1)+'日 '+money(v)+'" style="height:'+Math.max(4,100*v/Math.max(.01,...vals))+'%"></i>').join('')
+ const select=d=>{day=d;render()}
+ return '<div class=accounts><div class=rail><h1>财务</h1>'+btn('今天',()=>select(today()))+'</div><div class=rail>'+btn('‹',()=>select(shift(day,-1)))+'<input type=date value="'+day+'">'+btn('›',()=>select(shift(day,1)))+'</div>'+
+ box(0,'广告合作','全部合作',partners,'<div class=rail><div><small>待到账 · '+due.length+' 笔</small><strong>'+money(due.reduce((s,x)=>s+x.fee-x.received,0)/100)+'</strong></div>'+btn('＋ 新增合作',()=>ad(),'active')+'</div>')+
+ box(1,'每日支出','当日明细',daily,'<div class=rail><div><small>'+day.slice(5).replace('-',' / ')+' · '+spent.length+' 笔</small><strong>'+money(sum(spent,'cents')/100)+'</strong></div>'+btn('＋ 支出',()=>edit('支出'),'active')+'</div><div class=spark aria-label="本月每日支出">'+chart+'</div><div class=axis><span>1 日</span><span>本月每日支出</span><span>'+vals.length+' 日</span></div>')+
+ box(2,'月度收支',month+' 明细',details,'<div class=totals>'+['收入','支出','储蓄目标'].map(t=>'<div><small>'+t+'</small><b>'+money(total(t))+'</b></div>').join('')+'</div><div class=rail>'+btn('＋ 收入',()=>edit('收入'))+btn('＋ 储蓄目标',()=>edit('储蓄目标'))+'</div>')+'</div>'
 }
 
 function classify(x){

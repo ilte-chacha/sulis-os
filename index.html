@@ -29,14 +29,36 @@ body.tracking{padding: max(6px,env(safe-area-inset-top)) 4% calc(74px + env(safe
 .track .cup svg{width:65px}.track .waterbox strong{font-size:23px}.track .waterbox .row{min-height:0}
 .track button,.track .waterbox .row button{min-height:33px;padding:3px 8px;font-size:14px}
 .track .rail{margin:4px 0}.track .rail b{margin-right:auto;font-size:18px}
-.strip{display:grid;grid-template-columns:21% repeat(7,1fr) 17%;align-items:center;text-align:center;border-bottom:1px solid var(--line);min-height:clamp(40px,7dvh,64px)}
-.strip button{background:none;padding:0;min-width:0;min-height:40px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.strip .habitName{text-align:left;font-weight:600}.strip .mark{font-size:12px;background:var(--soft);min-height:30px}
-.strip i{display:block;width:11px;height:11px;border-radius:50%;margin:auto}
-.strip button i{background:var(--tone);opacity:.22}.strip .hit i{opacity:1}
+.track .strip{display:grid;grid-template-columns:21% repeat(7,1fr) 17%;align-items:center;text-align:center;border-bottom:1px solid var(--line);min-height:clamp(40px,7dvh,64px)}
+.track .strip button{background:none;padding:0;min-width:0;min-height:40px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.track .strip .habitName{text-align:left;font-weight:600}.track .strip .mark{font-size:12px;background:var(--soft);min-height:30px}
+.track .strip i{display:block;width:11px;height:11px;border-radius:50%;margin:auto}
+.track .strip button i{background:var(--tone);opacity:.22}.track .strip .hit i{opacity:1}
 .captions{min-height:38px}.captions small{font-size:12px;line-height:1.35}.captions .now{font-weight:700;color:var(--ink)}
 .track .dots{margin:6px 0}.track .dots:not(.year) button{min-height:clamp(32px,6dvh,48px)}
 .track .dots.year button{padding:0;min-height:14px}.track .year{grid-template-columns:repeat(28,minmax(0,1fr));grid-auto-rows:clamp(14px,2.3dvh,21px)}
-@media(max-height:620px){.track .strip,.track .strip button{min-height:30px}.track .waterbox button{font-size:12px}.track .rail button{font-size:12px}}
-@media(max-height:730px){.tracking header{display:none}.track .waterbox{margin:0;padding:3px 8px}.track .cup svg{width:48px}.track .beads{margin:1px 0}.strip{min-height:40px}.track .rail{margin:2px 0}}
-</style><header><b><img src=sun.png> SULIS OS</b><small id=status></small><button id=theme aria-label=主题>◐</button></header><small>Grow towards the light.</small><main></main><nav></nav><dialog><form></form></dialog><script src="app.js?v=125"></script></html>
+@media(max-height:620px){.track .track .strip,.track .track .strip button{min-height:30px}.track .waterbox button{font-size:12px}.track .rail button{font-size:12px}}
+@media(max-height:730px){.tracking header{display:none}.track .waterbox{margin:0;padding:3px 8px}.track .cup svg{width:48px}.track .beads{margin:1px 0}.track .strip{min-height:40px}.track .rail{margin:2px 0}}
+
+.agenda .strip{grid-template-columns:repeat(7,minmax(0,1fr))}
+body.finance{padding:max(6px,env(safe-area-inset-top)) 5% calc(76px + env(safe-area-inset-bottom))}
+.accounts{max-width:660px;margin:auto;font-variant-numeric:tabular-nums}
+.accounts h1{margin:0;font-size:27px}
+.accounts button,.accounts input{font-size:14px;min-height:34px;padding:4px 10px;border-radius:9px}
+.accounts input{background:none;color:var(--muted);text-align:center}
+.accounts article{padding:clamp(10px,1.7dvh,18px) 15px;border-radius:16px;margin:clamp(7px,1.45dvh,15px) 0 0}
+.accounts h2{display:flex;align-items:center;gap:8px;font-size:16px;margin:0 0 6px}
+.accounts .more{margin-left:auto;background:none;color:var(--muted);font-size:13px;padding:0}
+.accounts strong{display:block;font-size:23px;line-height:1.25}
+.accounts small{display:block;font-size:12px}
+.accounts .active{min-width:102px}
+.spark{display:flex;gap:3px;align-items:end;height:clamp(30px,6dvh,65px);margin-top:8px}
+.spark i{flex:1;background:#c08c5899;border-radius:4px}
+.spark .selected{background:#d28944}
+.axis{display:flex;justify-content:space-between;color:var(--muted);font-size:10px;margin-top:3px}
+.totals{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin:3px 0 10px}
+.totals b{font-size:clamp(14px,4.1vw,19px)}
+.accounts .totals+.rail button{flex:1}
+@media(max-height:740px){.finance header{display:none}.accounts article{padding:8px 12px}.accounts h2{margin:0}.accounts strong{font-size:19px}.spark{height:26px}.accounts .rail button,.accounts input,.accounts .more{min-height:36px;padding-block:2px}}
+@media(max-height:610px){.accounts h1{font-size:20px}.accounts article{padding:5px 10px}.accounts .rail button,.accounts .more,.accounts input{min-height:34px;font-size:12px}.accounts .totals{margin:0 0 4px}.spark{height:19px}}
+</style><header><b><img src=sun.png> SULIS OS</b><small id=status></small><button id=theme aria-label=主题>◐</button></header><small>Grow towards the light.</small><main></main><nav></nav><dialog><form></form></dialog><script src="app.js?v=126"></script></html>
