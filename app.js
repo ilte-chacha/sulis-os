@@ -11,7 +11,7 @@ const modules={
 装修:'户型图 主卧 衣帽间 客厅 家具 预算 设计 拍摄基地',
 知识库:'个人档案 学业 职业 项目 笔记 收藏',
 每周复盘:'周报'}
-const tabs=['日程','习惯','财务','空间','设置'], types=['任务','习惯','打卡','收入','支出','预算','储蓄目标','笔记','稍后','合作','档案']
+const tabs=['日程','习惯','财务','空间','设置'], types=['任务','习惯','打卡','收入','支出','预算','储蓄目标','笔记','稍后','合作','档案','足迹','足迹设置','饮水','撤销饮水','组件设置']
 let day=today(),page='日程',query='',actions=[],session=JSON.parse(localStorage.sulisSession||'null'),busy=false
 let key='sulis-guest',db,raw
 function load(){
@@ -19,18 +19,24 @@ function load(){
  raw=localStorage.getItem(key)
  db=JSON.parse(raw)||{rev:0,dirty:false,rows:session?[]:['睡眠','饮水','规律饮食','运动','不背单词'].map(title=>({type:'习惯',title,date:today(),id:crypto.randomUUID()}))}
 }
+function snapshot(data){
+ if(data.rows.length&&!localStorage.getItem(key+'-before12'))localStorage.setItem(key+'-before12',JSON.stringify(data))
+}
 function persist(next){
  if(localStorage.getItem(key)!==raw)throw Error('其他窗口已更新，请刷新')
  let value=JSON.stringify(next)
  localStorage.setItem(key,value);raw=value;db=next
 }
 function save(rows){
- if(raw&&db.rows.length&&!localStorage.getItem(key+'-before11'))localStorage.setItem(key+'-before11',raw)
- persist({...db,rows,dirty:true});render();sync()}
+ snapshot(db)
+ persist({...db,rows,dirty:true,baseline:session?(db.dirty?db.baseline:db.rows):undefined});render();sync()}
 function put(x){save([...db.rows.filter(r=>r.id!==x.id),x])}
 const validDate=d=>typeof d==='string'&&/^\d{4}-\d\d-\d\d$/.test(d)&&isFinite(Date.parse(d))&&shift(d,0)===d
 const str=x=>typeof x==='string'&&x.trim()
 function validate(x){
+ if(x?.type==='足迹设置'&&(!Number.isFinite(x.goal)||typeof x.unit!=='string'||!colorOK(x.color)||!x.id.startsWith('cfg:')||!['数值','打卡','文字'].includes(x.mode)))throw Error('习惯设置错误')
+ if(x?.type==='饮水'&&(!Number.isSafeInteger(x.ml)||x.ml<=0||!/^\d\d:\d\d$/.test(x.time)))throw Error('饮水数据错误')
+ if(x?.type==='组件设置'&&!Array.isArray(x.ids))throw Error('组件设置错误')
  if(x?.type==='习惯'&&((x.times&&!/^([01]\d|2[0-3]):[0-5]\d( ([01]\d|2[0-3]):[0-5]\d)*$/.test(x.times))||(x.days&&!/^[一二三四五六日]+$/.test(x.days))))throw Error('提醒格式错误')
  if(!x||!validDate(x.date)||!str(x.title)||!types.includes(x.type)||!str(x.id))throw Error('记录格式错误')
  if(x.type==='任务'&&(!str(x.module)||!['P0','P1','P2'].includes(x.priority)||!Number.isInteger(x.minutes)||x.minutes<0||typeof x.done!=='boolean'))throw Error('请检查模块、优先级、分钟及完成状态')
@@ -83,27 +89,28 @@ const templates={作品集:'背景\n用户痛点\n解决方案\n功能设计\n�
 function edit(type,x={}) {
  if(type==='档案'){day=x.date;go('每周复盘');return}
  if(type==='合作'||x.adIncome)return ad(db.rows.find(r=>r.id===x.id))
- if(type==='习惯')return reminder(x)
- let m=x.module||(modules[page]?page:'知识库'),fields=[['title',types.slice(3,7).includes(type)?'自定义分类 / 名称':'名称',x.title],['date','日期 / 截止日',x.date||day,'date']]
+ if(['习惯','打卡','足迹','饮水','撤销饮水','组件设置','足迹设置','稍后'].includes(type))return go('习惯')
+ let m=x.module||(modules[page]?page:'知识库'),fields=[['title',types.slice(3,7).includes(type)?'名称 / 用途':'名称',x.title],['date','日期 / 截止日',x.date||day,'date']]
  if(type==='任务')fields.push(['module','模块',x.module||(modules[page]?page:'日常')],['priority','优先级',x.priority||'P1',['P0','P1','P2']],['minutes','预计分钟',x.minutes??25,'number'],['criteria','完成标准',x.criteria],['source','来源',x.source])
  if(types.slice(3,7).includes(type))fields.push(['amount','金额（元）',x.cents?x.cents/100:''])
  if(type==='笔记')fields.push(['category','类型',x.category,modules[m].split(' ')],['tags','标签',x.tags],['link','文件 / 图片 / 来源 HTTPS 链接',x.link,'url'],['state','状态',x.state,['进行中','已完成','归档']])
  if(type==='任务')fields.push(['deadline','外部截止日期（可选）',x.deadline,'date'],['result','成果记录',x.result,'area'])
- if(type==='收入')fields.push(['category','收入分类',x.category||'其他收入',incomes])
+ if(type==='支出')fields.push(['category','消费分类',x.category||x.title])
+ if(type==='收入')fields.push(['category','收入分类',incomeName(x.category),incomes])
  fields.push(['notes','备注 / 正文',x.notes??(type==='笔记'?templates[m]:''),'area'])
  modal(type,fields,f=>{
  let r={id:crypto.randomUUID(),module:m,done:false,...x,...f,title:f.title.trim(),type}
  if(type==='任务'){if(!f.minutes)throw Error('请填分钟');r.minutes=Number(f.minutes)}
  if('amount'in f){if(!/^\d+(\.\d{1,2})?$/.test(f.amount))throw Error('请填写最多两位小数');r.cents=Math.round(+f.amount*100)}
  if(r.category==='热点'&&!r.link)throw Error('请附可核实来源')
- if(type==='任务'&&routine(r))throw Error('请在生活提醒或财务中添加')
+ if(type==='任务'&&routine(r))throw Error('请在生活足迹或财务中添加')
  if(type==='收入'&&r.category==='广告收入'&&db.rows.some(y=>y.type==='合作'&&y.paid===r.date&&y.received===r.cents))throw Error('同日同额合作已计入收入')
  put(validate(r))
  },x.id?(type==='任务'&&!x.done?btn('移到次日',()=>{put({...x,date:shift(x.date,1)});dialog.close()}):'')+btn('删除',()=>{if(confirm('确认删除此记录？')){save(db.rows.filter(a=>a.id!==x.id));dialog.close()}}):'')
 }
 const sum=(a,k)=>a.reduce((s,x)=>s+(x[k]||0),0)
 function list(a){return a.map(x=>'<div class="row item">'+(x.type==='任务'?btn(x.done?'✓':'○',()=>flip(x),x.done?'active':''):'')+btn((x.done?'<s>':'')+esc(x.title)+(x.done?'</s>':'')+'<br><small>'+[x.date,x.priority,x.module,x.category||x.type,x.state,x.minutes!=null?x.minutes+' 分钟':'',x.cents?'¥'+(x.cents/100).toFixed(2):'',x.tags].filter(Boolean).map(esc).join(' · ')+'</small>','习惯'===x.type?()=>edit('习惯',x):()=>edit(x.type,x),'grow')+(x.link?'<a rel=noreferrer target=_blank href="'+esc(x.link)+'">打开 ↗</a>':'')+(x.type==='任务'&&!x.done?btn('次日',()=>put({...x,date:shift(x.date,1)})):'')+'</div>').join('')||'<small>还没有记录</small>'}
-function go(t){page=t;query='';render();scrollTo(0,0)}
+function go(t){if(t==='习惯'&&page!==t)lifeDay=today();page=t;query='';render();scrollTo(0,0)}
 let scope=0,priority="",area=""
 const icons=['M3 5h18v16H3z M7 3v4m10-4v4M3 10h18','M4 12l5 5L20 6','M3 5h18v15H3z M3 9h18m-6 5h3','M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z','M12 2a10 10 0 1 0 .01 0 M8 10a4 4 0 1 0 8 0a4 4 0 1 0-8 0 M5 19q7-7 14 0']
 function agenda(daily,week,tasks,start,month,grid){
@@ -125,19 +132,19 @@ function agenda(daily,week,tasks,start,month,grid){
 function render(){
  actions=[]
  $('nav').innerHTML=tabs.map((t,i)=>btn('<svg viewBox="0 0 24 24"><path d="'+icons[i]+'"/></svg>'+t,()=>go(t),t===page||t==='空间'&&modules[page]?'active':'')).join('')
- let rows=db.rows.slice().reverse().filter(x=>x.type!=='任务'||!routine(x)&&(x.done||x.date>=today())),tasks=rows.filter(x=>x.type==='任务').map(x=>x.done&&validDate(x.completed)?{...x,date:x.completed}:x).sort((a,b)=>a.priority.localeCompare(b.priority)),daily=tasks.filter(x=>x.date===day),month=day.slice(0,7),start=shift(day,-((new Date(day).getUTCDay()+6)%7)),week=tasks.filter(x=>x.date>=start&&x.date<shift(start,7))
+ let rows=db.rows.slice().reverse().filter(x=>!['习惯','稍后','撤销饮水','足迹设置','组件设置'].includes(x.type)).filter(x=>x.type!=='任务'||!routine(x)&&(x.done||x.date>=today())),tasks=rows.filter(x=>x.type==='任务').map(x=>x.done&&validDate(x.completed)?{...x,date:x.completed}:x).sort((a,b)=>a.priority.localeCompare(b.priority)),daily=tasks.filter(x=>x.date===day),month=day.slice(0,7),start=shift(day,-((new Date(day).getUTCDay()+6)%7)),week=tasks.filter(x=>x.date>=start&&x.date<shift(start,7))
  let h='<h1>'+(page==='日程'?(new Date().getHours()<12?'早上好':'你好')+'，'+esc(rows.find(x=>x.id==='profile')?.title||'向阳的你'):page==='每周复盘'?'每周成长档案':page)+'</h1><div class=row>'+btn('‹',()=>{day=shift(day,-1);render()})+'<input type=date value="'+day+'">'+btn('›',()=>{day=shift(day,1);render()})+btn('今天',()=>{day=today();render()})+'</div>'
  const grid='<div class=grid>'+Object.keys(modules).map((m,i)=>btn('<small>0'+(i+1)+'　↗</small><br>'+(m==='每周复盘'?'每周成长档案':m),()=>go(m))).join('')+'</div>'
  if(page==='日程'){
  h=agenda(daily,week,tasks,start,month,grid,rows)
  }else if(page==='习惯'){
- h=center()+btn('iPhone 锁屏提醒设置',nativePlan)
+ h=life()
  }else if(page==='财务'){
  h+=ledger(rows,month)
  rows=rows.concat(rows.filter(r=>r.type==='合作'&&r.received&&r.paid<=today()).map(r=>({...r,type:'收入',category:'广告收入',adIncome:true,cents:r.received,date:r.paid})))
  let a=rows.filter(x=>types.slice(3,7).includes(x.type)&&x.date.startsWith(month)),total=(t,d='')=>sum(a.filter(x=>x.type===t&&x.date.endsWith(d)),'cents')/100
  let vals=Array.from({length:new Date(Date.UTC(+month.slice(0,4),+month.slice(5),0)).getUTCDate()},(_,i)=>total('支出','-'+String(i+1).padStart(2,'0')))
- h+=card(month+' 月度收支',types.slice(3,7).map(t=>'<p>'+btn('＋ '+t,()=>edit(t))+'　¥ '+total(t).toFixed(2)+'</p>').join('')+incomes.map(c=>'<small>'+c+'　¥'+(sum(a.filter(x=>x.type==='收入'&&(x.category||'其他收入')===c),'cents')/100).toFixed(2)+'</small><br>').join('')+'每日支出<div style="display:flex;align-items:end;height:80px;gap:3px">'+vals.map((v,i)=>'<i title="'+(i+1)+'日 ¥'+v+'" style="flex:1;background:#c08c58;height:'+(1+75*v/Math.max(1,...vals))+'px"></i>').join('')+'</div>','hero')+card('明细',btn('导出本月',()=>backup(a.map(x=>x.adIncome?db.rows.find(y=>y.id===x.id):x)))+list(a))
+ h+=card(month+' 月度收支',types.slice(3,7).map(t=>'<p>'+btn('＋ '+t,()=>edit(t))+'　¥ '+total(t).toFixed(2)+'</p>').join('')+incomes.map(c=>'<small>'+c+'　¥'+(sum(a.filter(x=>x.type==='收入'&&incomeName(x.category)===c),'cents')/100).toFixed(2)+'</small><br>').join('')+'每日支出<div style="display:flex;align-items:end;height:80px;gap:3px">'+vals.map((v,i)=>'<i title="'+(i+1)+'日 ¥'+v+'" style="flex:1;background:#c08c58;height:'+(1+75*v/Math.max(1,...vals))+'px"></i>').join('')+'</div>','hero')+card('明细',btn('导出本月',()=>backup(a.map(x=>x.adIncome?db.rows.find(y=>y.id===x.id):x)))+list(a))
  }else if(page==='空间'){
  h+=card('全局搜索', '<input id=q placeholder="搜索记录、标签、归档" value="'+esc(query)+'">'+btn('搜索',()=>{query=$('#q').value;render()})+(query?list(rows.filter(x=>JSON.stringify(x).includes(query))):''))+grid
  }else if(modules[page]){
@@ -157,7 +164,7 @@ async function request(path,body,method=body?'POST':'GET',token){
  if(!r.ok)throw Error(data.msg||data.message||data.error_description||r.status)
  return data
 }
-function setSession(s){$('#notice').hidden=true;lastNotice='';scope=0;area=priority='';
+function setSession(s){scope=0;area=priority='';
  session=s?{host,user:{id:s.user.id},access_token:s.access_token,refresh_token:s.refresh_token,expires_at:s.expires_at}:null
  localStorage.sulisSession=JSON.stringify(session);load();go('日程')
 }
@@ -186,35 +193,50 @@ async function sync(discard=false){
  if(snap!==db)return
  if(discard||!db.dirty){
  if(discard||remote?.revision&&remote.revision!==db.rev){
- persist({rev:remote?.revision||0,rows:(remote?.records||[]).map(validate),dirty:false});render()
+ snapshot(db)
+ let next={rev:remote?.revision||0,rows:(remote?.records||[]).map(validate),dirty:false}
+ snapshot(next);persist(next);render()
  }
  }else{
- if((remote?.revision||0)!==db.rev){conflict=true;throw Error('版本冲突，请备份')}
+ if((remote?.revision||0)!==db.rev){
+ if(!remote||!db.baseline){conflict=true;throw Error('版本冲突，请备份')}
+ const map=a=>new Map(a.map(x=>[x.id,x])),base=map(db.baseline),local=map(db.rows),merged=map(remote.records.map(validate))
+ const eq=(x,y)=>JSON.stringify(x,(_,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):v)===JSON.stringify(y,(_,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):v)
+ for(let id of new Set([...base.keys(),...local.keys()])){
+ let a=base.get(id),b=local.get(id),c=merged.get(id)
+ if(eq(a,b)||eq(b,c))continue
+ if(!eq(a,c)){conflict=true;throw Error('同一记录存在不同修改，请先备份')}
+ if(b)merged.set(id,b);else merged.delete(id)
+ }
+ persist({...db,rows:[...merged.values()],baseline:remote.records,rev:remote.revision});snap=db;render()
+ }
  let rev=db.rev+1,body={revision:rev,records:db.rows}
  let result=await api(db.rev?'?revision=eq.'+db.rev:'',body,db.rev?'PATCH':'POST')
  if(!result.length)throw Error('版本冲突')
- persist({...db,rev,dirty:snap!==db})
+ persist({...db,rev,dirty:snap!==db,baseline:snap===db?undefined:snap.rows})
  }
- if(pendingPlan)setTimeout(previewPlan,100);conflict=false;label.textContent=db.dirty?'待同步':'已同步'
+ conflict=false;label.textContent=db.dirty?'待同步':'已同步'
  }catch(e){label.textContent=conflict?'版本冲突 · 请备份':'同步失败 · 设置查看';$('#reason')?.replaceChildren(e.message)}
- finally{busy=false}
+ finally{busy=false;if(db.dirty&&!conflict&&label.textContent==='待同步')setTimeout(()=>sync(),500)}
 }
 function settings(){
- return card('账户与同步',session?'<p>每 30 秒同步。冲突时先导出本机备份，再取回云端并手动核对。</p><p id=reason></p>'+btn('立即同步',()=>sync())+btn('取回云端',()=>{if(confirm('放弃本机未同步修改？'))sync(true)})+btn('退出并清除账户缓存',async()=>{
+ return widgetHelp()+card('账户与同步',session?'<p>每 30 秒同步。冲突时先导出本机备份，再取回云端并手动核对。</p><p id=reason></p>'+btn('立即同步',()=>sync())+btn('取回云端',()=>{if(confirm('放弃本机未同步修改？'))sync(true)})+btn('退出并清除账户缓存',async()=>{
  if(busy||db.dirty)throw Error('请先同步或备份后取回云端')
  await request('/auth/v1/logout',{},'POST',session.access_token)
- localStorage.removeItem(key+'-before11');localStorage.removeItem(key);setSession(null)
+ localStorage.removeItem(key+'-before11');localStorage.removeItem(key+'-before12');localStorage.removeItem(key);setSession(null)
  }):'<p>本机试用区与账号隔离。登录前请先导出，登录后导入。仅在个人设备保存数据。</p>'+btn('登录',()=>auth(false),'active')+btn('注册',()=>auth(true)))+
- card('数据管理 · V1.1.1',(localStorage.getItem(key+'-before11')?btn('导出首次修改前快照',()=>backup(JSON.parse(localStorage.getItem(key+'-before11')).rows)):'')+btn('导出备份',()=>backup())+btn('导入 / 恢复',imports)+btn('清空记录',()=>{if(prompt('会同步清空当前空间。请输入「清空」')==='清空')save([])}))
+ card('数据管理 · V1.2',(localStorage.getItem(key+'-before12')?btn('导出首次修改前快照',()=>backup(JSON.parse(localStorage.getItem(key+'-before12')).rows)):'')+btn('导出备份',()=>backup())+btn('导入 / 恢复',imports)+btn('清空记录',()=>{if(prompt('会同步清空当前空间。请输入「清空」')==='清空')save([])}))
 }
 document.onclick=async e=>{let b=e.target.closest('[data-i]');if(b)try{await actions[b.dataset.i]()}catch(err){alert(err.message)}}
 document.body.classList.toggle('dark',localStorage.mode?localStorage.mode==='dark':matchMedia('(prefers-color-scheme: dark)').matches)
 $('#theme').onclick=()=>localStorage.mode=document.body.classList.toggle('dark')?'dark':'light'
-const incomes=['工资及实习收入','广告收入','生活费','闲置出售','其他收入']
+const incomes=['实习工资','广告收入','生活费','闲置转卖','其他']
+const incomeName=c=>({'工资及实习收入':'实习工资','闲置出售':'闲置转卖','其他收入':'其他'}[c]||c||'其他')
+const groupNames=['学业与毕业论文','职业发展','AI产品技能','产品开发与作品','英语成长','自媒体创作','理想生活','其他成果']
 const groups=['学业研究','职业发展','AI产品技能','产品创造','英语成长','自媒体创作','理想生活','其他个人成长']
 function routine(x){
  const t=x.title.replace(/\s/g,'')
- return !x.adId&&(/^(每日|今天|今日|每天)?(记录|登记|整理)(今日|今天|当天|每日)?(账单|花销|收支|开销|消费|支出|饮水|睡眠)|^(每日|每天)?记一笔|^(早餐|午餐|晚餐|吃早饭|吃午饭|吃晚饭|早饭|午饭|晚饭|去运动|晚间运动|散步打卡|健身打卡|跑步打卡)/.test(t)||/^(每日|今天|今日|每天|按时|坚持|完成|定时|记录|规律|健康|准备|早晚|按时吃|提醒)*(喝水|饮水|补水|三餐|吃饭|吃?[早午晚][餐饭]|饮食|睡眠|睡觉|早睡|运动|锻炼|不背单词|记账|记帐|记录收支|记录开支|记录消费|记录支出|登记收支)(?!功能|模块|应用|产品|分析|设计|插件|研究)/.test(t)||/^(习惯|生活提醒|打卡|记账)$/.test(x.module)||db.rows.some(h=>h.type==='习惯'&&h.title===t))
+ return !x.adId&&(/^(收入|支出|财务|理财|个人财务)$/.test(x.module)||/^(起床喝水|下午喝水|轻量运动|广告收入|登记收入|记录收入|每日饮水|今日饮水)/.test(t)||models(db.rows).some(h=>h.title===t)||/^(每日|今天|今日|每天)?(记录|登记|整理)(今日|今天|当天|每日)?(账单|花销|收支|开销|消费|支出|饮水|睡眠)|^(每日|每天)?记一笔|^(早餐|午餐|晚餐|吃早饭|吃午饭|吃晚饭|早饭|午饭|晚饭|去运动|晚间运动|散步打卡|健身打卡|跑步打卡)/.test(t)||/^(每日|今天|今日|每天|按时|坚持|完成|定时|记录|规律|健康|准备|早晚|按时吃|提醒)*(喝水|饮水|补水|三餐|吃饭|吃?[早午晚][餐饭]|饮食|睡眠|睡觉|早睡|运动|锻炼|不背单词|记账|记帐|记录收支|记录开支|记录消费|记录支出|登记收支)(?!功能|模块|应用|产品|分析|设计|插件|研究)/.test(t)||/^(习惯|生活提醒|打卡|记账)$/.test(x.module)||db.rows.some(h=>h.type==='习惯'&&h.title===t))
 }
 function flip(x){
  put({...x,done:!x.done,completed:x.done?'':today()})
@@ -230,57 +252,175 @@ function panels(view){
 const daysOf='一二三四五六日'
 const weekday=d=>(new Date(d).getUTCDay()+6)%7
 const monday=d=>shift(d,-weekday(d))
-const defaults=['喝水','三餐','不背单词','运动','准备睡觉']
-function habits(){
- const hs=db.rows.filter(x=>x.type==='习惯')
- defaults.forEach((title,i)=>{
- if(!hs.some(x=>[title,['饮水','规律饮食','','','睡眠'][i]].includes(x.title)||x.id==='base'+i))hs.push({title,type:'习惯',date:today(),id:'base'+i})
+
+const localDay=()=>new Date(Date.now()+28800000).toISOString().slice(0,10)
+const clockCN=()=>new Date(Date.now()+28800000).toISOString().slice(11,16)
+const plusDay=(d,n)=>new Date(Date.parse(d)+86400000*n).toISOString().slice(0,10)
+const weekIndex=d=>(new Date(d).getUTCDay()+6)%7
+const bases=[
+ ['words','不背单词','#b7a0e1','数值','词'],
+ ['sport','运动','#91b498','数值','min'],
+ ['meals','规律饮食','#ed998f','打卡','餐'],
+ ['water','饮水','#75bfe6','数值','ml'],
+ ['sleep','睡眠','#e5b651','数值','h']]
+const aliases=[['不背单词'],['运动','轻量运动'],['规律饮食','三餐','吃早餐','吃午餐','吃晚餐'],['饮水','喝水','起床喝水','下午喝水'],['睡眠','准备睡觉']]
+function models(rows){
+ let items=bases.map(([id,title,color,mode,unit],order)=>({id,title,color,mode,unit,order,goal:id==='water'?2000:0,legacy:[]}))
+ for(let h of rows.filter(r=>r.type==='习惯')){
+  let i=aliases.findIndex(names=>names.includes(h.title))
+  if(i>=0)items[i].legacy.push(h.id)
+  else items.push({id:'legacy-'+h.id,title:h.title,color:'#b09a81',mode:'打卡',unit:'',order:items.length,legacy:[h.id]})
+ }
+ for(let x of rows.filter(r=>r.type==='足迹设置')){
+  let h=items.find(i=>'cfg:'+i.id===x.id)
+  if(!h){h={id:x.id.slice(4),legacy:[]};items.push(h)}
+  Object.assign(h,{title:x.title,color:x.color,mode:x.mode,unit:x.unit,goal:x.goal,order:x.order,hidden:x.hidden,removed:x.removed})
+ }
+ return items.filter(h=>!h.removed).sort((a,b)=>a.order-b.order)
+}
+function chosen(rows){
+ let hs=models(rows).filter(x=>!x.hidden),ids=(rows.find(r=>r.id==='life-widget')||{}).ids||[]
+ return [...new Set([...ids,...hs.map(h=>h.id)])].map(id=>hs.find(h=>h.id===id)).filter(Boolean).slice(0,5)
+}
+function water(rows,date){
+ let voided=new Set(rows.filter(x=>x.type==='撤销饮水').map(x=>x.ref))
+ return rows.filter(x=>x.type==='饮水'&&x.date===date&&!voided.has(x.id)).sort((a,b)=>a.time.localeCompare(b.time)||a.stamp-b.stamp)
+}
+function drink(rows,undo,id){
+ const date=localDay(),stamp=Date.now(),time=clockCN()
+ if(undo){
+ let last=water(rows,date).sort((a,b)=>b.stamp-a.stamp)[0]
+ return last?{type:'撤销饮水',title:'撤销饮水',id,date,ref:last.id,stamp}:null
+ }
+ return {type:'饮水',id,date,time,stamp,ml:200,title:'饮水'}
+}
+function values(rows,h){
+ const map=new Map(),voided=new Set(rows.filter(x=>x.type==='撤销饮水').map(x=>x.ref))
+ for(const r of rows){
+ if(r.type==='打卡'&&h.legacy.some(k=>r.id.startsWith(k+'@')))map.set(r.date,'✓')
+ }
+ for(const r of rows){
+ if(h.id==='water'&&r.type==='饮水'&&!voided.has(r.id))map.set(r.date,(Number(map.get(r.date))||0)+r.ml)
+ if(r.type==='足迹'&&r.hid===h.id){if(r.cleared)map.delete(r.date);else map.set(r.date,r.value||'✓')}
+ }
+ return d=>{
+ let v=map.get(d)
+ if(v==null)return ''
+ if(h.id==='water'&&v!=='✓'){
+ if(h.mode==='打卡')return '✓'
+ if(h.mode==='文字'){const events=water(rows,d);return events.map(e=>e.notes||e.time).pop()||''}
+ return v+'ml'
+ }
+ return v==='✓'?'✓':String(v)+(h.mode==='数值'||h.id==='meals'?h.unit:'')
+ }
+}
+
+let span='周',lifeDay=today()
+const colorOK=c=>/^#[0-9a-f]{6}$/i.test(c)
+function cfg(h){
+ return {type:'足迹设置',id:'cfg:'+h.id,date:today(),title:h.title,color:h.color,mode:h.mode,unit:h.unit,order:h.order,goal:h.goal||0,hidden:!!h.hidden,removed:!!h.removed}
+}
+function configure(h){
+ const all=models(db.rows)
+ const adding=!h
+ h=h||{id:crypto.randomUUID(),color:'#ab91d0',mode:'打卡',order:all.length,unit:''}
+ let w=h.id==='water'
+ let fields=[['title','习惯名称',h.title],['color','颜色',h.color,'color'],['order','排列位置',h.order+1,'number']]
+ fields.push(['mode','记录方式',h.mode,['打卡','数值','文字']],['unit',w?'饮水统一单位 ml':'单位',h.unit])
+ fields.push(['goal',w?'每日目标（ml）':'目标（可选）',h.goal||''])
+ modal('管理习惯',fields,f=>{
+ if(!str(f.title)||all.some(x=>x.id!==h.id&&x.title===f.title.trim())||!colorOK(f.color)||!Number.isInteger(+f.order)||+f.order<1||!isFinite(+f.goal)||+f.goal<0||w&&!(Number.isSafeInteger(+f.goal)&&+f.goal>0))throw Error('请检查名称、排序和目标')
+ if(w&&f.unit!=='ml')throw Error('饮水记录统一使用 ml，其他习惯可自由修改单位')
+ let items=all.filter(x=>x.id!==h.id)
+ items.splice(+f.order-1,0,{...h,...f,goal:+f.goal})
+ let configs=items.map((x,order)=>cfg({...x,order}))
+ save([...db.rows.filter(x=>!configs.some(c=>c.id===x.id)),...configs])
+ },adding?'':btn(h.hidden?'显示':'隐藏',()=>{put(cfg({...h,hidden:!h.hidden}));dialog.close()})+btn('删除',()=>{if(confirm('从列表删除并保留原始记录？')){put(cfg({...h,removed:true}));dialog.close()}}))
+}
+function detail(h,date){
+ if(h.id==='water')return drinkDay(date)
+ const id='dot:'+h.id+':'+date,old=db.rows.find(x=>x.id===id)||{}
+ const entry={type:'足迹',date,title:h.title,hid:h.id,id}
+ let fields=[]
+ if(h.id==='meals'&&h.mode==='打卡')for(let m of ['早餐','午餐','晚餐'])fields.push([m,m,old[m],['未记录','已记录']])
+ else if(h.mode!=='打卡')fields.push(['value',h.mode==='数值'?'数值 · '+esc(h.unit):'简短文字',old.value==='✓'?'':old.value])
+ if(h.id==='sleep')fields.push(['time','入睡时间',old.time,'time'])
+ fields.push(['notes',h.id==='sport'?'运动类型 / 备注':'备注',old.notes])
+ modal(h.title+' · '+date,fields,f=>{
+ if(h.mode==='数值'&&f.value&&(!Number.isFinite(+f.value)||+f.value<0))throw Error('请填写有效数值')
+ if(f['早餐']){let n=['早餐','午餐','晚餐'].filter(k=>f[k]==='已记录').length;if(n)f.value=n+'/3'}
+ put({...entry,...f})
+ },btn('清除当天记录',()=>{put({...entry,cleared:true});dialog.close()}))
+}
+function waterForm(d,r){
+ modal('饮水 · '+d,[['ml','饮水量（ml）',r?.ml||200,'number'],['time','时间',r?.time||clockCN(),'time'],['notes','文字记录',r?.notes]],f=>{
+ if(!f.time||!Number.isSafeInteger(+f.ml)||+f.ml<=0)throw Error('请填写时间及正整数')
+ put({...drink([],false,crypto.randomUUID()),...r,ml:+f.ml,time:f.time,notes:f.notes,date:d})
+ },r?btn('移除这次',()=>{put({type:'撤销饮水',title:'撤销饮水',id:crypto.randomUUID(),ref:r.id,date:d,stamp:Date.now()});dialog.close()}):'')
+}
+function drinkDay(d){
+ let a=water(db.rows,d)
+ modal(d+' · '+sum(a,'ml')+' ml',[],()=>{},a.map(r=>btn(esc(r.time)+' · '+r.ml+' ml',()=>{dialog.close();waterForm(d,r)})).join('')+btn('添加记录',()=>{dialog.close();waterForm(d)}))
+}
+function quick(h){
+ if(h.id==='water')return put(drink(db.rows,false,crypto.randomUUID()))
+ if(values(db.rows,h)(today()))return detail(h,today())
+ put({type:'足迹',id:'dot:'+h.id+':'+today(),hid:h.id,date:today(),title:h.title,value:'✓'})
+}
+function movePeriod(n){
+ let d=new Date(lifeDay)
+ if(span==='周')lifeDay=shift(lifeDay,7*n)
+ else{d.setUTCDate(1);d.setUTCMonth(d.getUTCMonth()+(span==='年'?12:1)*n);lifeDay=d.toISOString().slice(0,10)}
+ render()
+}
+function life(){
+ const hs=models(db.rows),visible=hs.filter(x=>!x.hidden)
+ const start=span==='周'?monday(lifeDay):span==='月'?lifeDay.slice(0,7)+'-01':lifeDay.slice(0,4)+'-01-01'
+ let end=shift(start,7)
+ if(span!=='周'){let dt=new Date(start);dt.setUTCMonth(dt.getUTCMonth()+(span==='年'?12:1));end=dt.toISOString().slice(0,10)}
+ let dates=[]
+ for(let d=start;d<end;d=shift(d,1))dates.push(d)
+ let label=span==='周'?start+' — '+shift(end,-1).slice(5):start.slice(0,span==='年'?4:7)
+ return '<h1>生活足迹</h1><div class="row selector">'+['周','月','年'].map(t=>btn(t,()=>{span=t;render()},span===t?'active':'')).join('')+btn('今天',()=>{lifeDay=today();render()})+btn('健康记录',()=>go('健康'))+'</div><div class="row selector">'+btn('‹',()=>movePeriod(-1))+label+btn('›',()=>movePeriod(1))+'</div>'+
+ visible.map(h=>{
+ let value=values(db.rows,h),w=h.id==='water',v=w&&water(db.rows,today()).length?sum(water(db.rows,today()),'ml')+'ml':value(today()),goal=h.goal?' · 目标 '+h.goal+esc(h.unit):''
+ let dots='<div class="dots '+(span==='年'?'year':'')+'" style="--tone:'+h.color+'">'+(span==='年'?'':Array.from(daysOf,x=>'<small>'+x+'</small>').join(''))+'<i></i>'.repeat(weekIndex(start))+dates.map(d=>{
+ let v=value(d)
+ if(d>today())return '<i></i>'
+ let desc=d+' '+(v||'未记录')
+ return btn('<span aria-label="'+esc(desc)+'" title="'+esc(desc)+'">'+(span==='年'?'':+d.slice(-2))+'</span>',()=>detail(h,d),(v?'solid ':'')+(d===today()?'current':''))
+ }).join('')+'</div>'
+ return card('<div class=row><strong>'+esc(h.title)+'</strong>'+btn('管理',()=>configure(h))+'</div>','<small>今天 '+esc(v)+goal+'</small>'+dots+'<div class=row>'+btn(w?'＋ 200 ml':v?'查看今天':'快速打卡',()=>quick(h),'active')+(w?btn('撤销',()=>{let r=drink(db.rows,true,crypto.randomUUID());if(r)put(r)}):'')+btn(w?'饮水明细':'详细记录',()=>detail(h,today()))+'</div>','life')
+ }).join('')+btn('＋ 新增习惯',()=>configure())+hs.filter(x=>x.hidden).map(h=>btn('已隐藏 · '+esc(h.title),()=>configure(h))).join('')+
+ (hs.some(x=>x.id==='water')?'':btn('恢复饮水',()=>save(db.rows.filter(x=>x.id!=='cfg:water'))))
+}
+function widgetPrefs(){
+ let list=models(db.rows).filter(x=>!x.hidden),picked=chosen(db.rows)
+ let names=list.map((h,i)=>(i+1)+' · '+h.title)
+ modal('生活足迹 · 按顺序选择',picked.map((h,i)=>['slot'+i,'第 '+(i+1)+' 行',names[list.findIndex(x=>x.id===h.id)],names]),f=>{
+ let ids=Object.values(f).map(v=>list[names.indexOf(v)].id)
+ if(new Set(ids).size!==ids.length)throw Error('请勿重复选择')
+ put({type:'组件设置',title:'生活足迹',id:'life-widget',date:today(),ids})
  })
- return hs
 }
-const nowCN=()=>new Date(Date.now()+28800000).toISOString().slice(11,16)
-function slots(h){
- if(h.off||!(h.days||daysOf).includes(daysOf[weekday(today())]))return []
- return (h.times||'随时').split(' ').map(time=>{
- let id=h.id+'@'+today()+(time==='随时'?'':'@'+time)
- let log=db.rows.find(x=>x.id===id)
- return {time,id,log,due:log?.type!=='打卡'&&(log?.until?Date.now()>=log.until:time!=='随时'&&nowCN()>=time)}
- })
+function widgetHelp(){
+ return card('iPhone 小组件',btn('选择生活足迹展示项',widgetPrefs)+btn('复制 Scriptable 脚本',async()=>{let r=await fetch('./Sulis.js');if(!r.ok)throw Error('请联网后重试');let code=await r.text();if(!code.includes('Script.complete()'))throw Error('脚本不可用');try{await navigator.clipboard.writeText(code);alert('已复制，粘贴至 Scriptable 新脚本')}catch{modal('全选并复制',[['code','脚本',code,'area']],()=>{})}})+'<p>安装 Scriptable，复制 <a href="./Sulis.js" target="_blank" rel="noopener">组件脚本</a> 建立 Sulis 脚本并运行登录。主屏幕添加两个 Scriptable 小组件，分别选中号和小号，长按编辑，Script 都选 Sulis。</p><small>使用同一账号。小号点开 Scriptable 选择记录或撤销。系统决定刷新时间。</small>')
 }
-function reminder(h={}){
- modal('生活提醒',[['title','名称',h.title],['times','提醒时间 · 用空格分开，如 08:00 12:30',h.times],['days','重复星期 · 例如 一三五',h.days||daysOf],['mode','提醒',h.off?'关闭':'开启',['开启','关闭']]],f=>{
- let a=[...new Set(f.times.trim().split(/[ ,，]+/).filter(Boolean))].sort()
- if(!str(f.title)||!/^([一二三四五六日])+$/.test(f.days)||a.some(t=>!/^([01]\d|2[0-3]):[0-5]\d$/.test(t)))throw Error('请检查名称、星期和 24 小时时间')
- put({id:crypto.randomUUID(),date:today(),type:'习惯',...h,...f,times:a.join(' '),off:f.mode==='关闭'})
- },h.id&&!/^base\d$/.test(h.id)?btn('删除提醒',()=>{if(confirm('删除提醒并保留记录？')){save(db.rows.filter(x=>x.id!==h.id));dialog.close()}}):'')
-}
-function center(){
- return '<h1>生活提醒</h1>'+btn('＋ 自定义提醒',()=>reminder(),'active')+btn('健康记录',()=>go('健康'))+
- '<p><small>北京时间 · 仅前台提醒。锁屏提醒请用 iPhone「提醒事项」。</small></p>'+
- habits().map(h=>card(btn(esc(h.title)+'　›',()=>reminder(h)),btn(h.off?'已关闭':'已开启',()=>put({...h,off:!h.off}))+' <small>'+esc(h.days||'每天')+' '+esc(h.times||'点击名称设时间')+'</small>'+
- slots(h).map(({time,id,log,due})=>{
- const entry={id,title:h.title,date:today(),time}
- return '<div class="row item">'+time+(log?.type==='打卡'?btn('✓ 已完成',()=>save(db.rows.filter(x=>x.id!==id))): (due?' · 到时间了':log?' · 已稍后':'')+btn('完成',()=>put({...entry,type:'打卡',at:nowCN()}))+btn('稍后 10 分',()=>put({...entry,type:'稍后',until:Date.now()+600000})))+'</div>'
- }).join(''))).join('')+card('完成记录',list(db.rows.filter(x=>x.type==='打卡').reverse()))
-}
-let lastDay=today(),lastNotice=''
+let lastDay=today()
 function pulse(){
  if(document.hidden||dialog.open)return
- if(lastDay!==today()){if(day===lastDay)day=today();lastDay=today();render()}
- let due=habits().flatMap(h=>slots(h).filter(x=>x.due).map(x=>h.title+' '+x.time)).join(' · ')
- if(due!==lastNotice){lastNotice=due;if(page==='习惯')render()}
- $('#notice').textContent=due?'生活提醒 · '+due:''
- $('#notice').hidden=!due
+ if(lastDay!==today()){if(day===lastDay)day=today();if(lifeDay===lastDay)lifeDay=today();lastDay=today();render()}
 }
+
 const cents=v=>/^\d+(\.\d{1,2})?$/.test(v)?Math.round(+v*100):0
 function ad(x={}){
- modal('广告合作',[['title','品牌名称',x.title],['content','合作内容',x.content],['amount','合作金额（元）',x.fee/100||''],['delivery','交付日期',x.delivery,'date'],['expected','预计回款日期',x.expected,'date'],['paid','实际到账日期',x.paid,'date'],['received','累计实际到账金额（元）',x.received/100||''],['stage','合作状态',x.stage,['洽谈','执行中','已交付','已结束','取消']],['schedule','交付任务',x.schedule,['不关联','关联日程']],['notes','备注',x.notes,'area']],f=>{
+ modal('广告合作',[['title','品牌名称',x.title],['content','合作内容',x.content],['amount','合作金额（元）',x.fee/100||''],['delivery','交付日期',x.delivery,'date'],['expected','预计回款日期',x.expected,'date'],['paid','实际到账日期',x.paid,'date'],['received','累计实际到账金额（元）',x.received/100||''],['stage','合作状态',x.stage,['洽谈','执行中','已交付','已结束','取消']],['kind','关联类型',x.kind,['交付','拍摄']],['schedule','交付任务',x.schedule,['不关联','关联日程']],['notes','备注',x.notes,'area']],f=>{
  let fee=cents(f.amount),received=cents(f.received),id=x.id||crypto.randomUUID()
  if(!str(f.title)||!str(f.content)||!Number.isSafeInteger(fee)||!fee||received>fee||!!f.paid!==!!received||f.received&&!received||f.paid>today()||f.schedule==='关联日程'&&!f.delivery)throw Error('检查品牌、内容、金额、交付日期。实际到账日期和正数金额须一起填，不能晚于今天。')
  let old=db.rows.find(r=>r.adId===id),rows=db.rows.filter(r=>r.id!==id&&r.adId!==id)
  if(db.rows.some(r=>r.id!==id&&((r.type==='合作'&&r.title===f.title&&r.content===f.content&&r.delivery===f.delivery)||(received&&r.type==='收入'&&r.category==='广告收入'&&r.date===f.paid&&r.cents===received))))throw Error('存在相同合作或同日同额广告收入，请核对明细')
  rows.push({...f,id,type:'合作',date:f.paid||x.date||day,fee,received})
- if(old?.done||f.schedule==='关联日程'&&f.stage!=='取消')rows.push({id:'delivery-'+id,adId:id,type:'任务',priority:'P0',minutes:30,module:'自媒体',done:false,date:f.delivery,...old,...(!old?.done&&old?.deadline!==f.delivery?{date:f.delivery}:{}),deadline:f.delivery,title:'交付 · '+f.title+' · '+f.content})
+ if(old?.done||f.schedule==='关联日程'&&f.stage!=='取消')rows.push({id:'delivery-'+id,adId:id,type:'任务',priority:'P0',minutes:30,module:'自媒体',done:false,date:f.delivery,...old,...(!old?.done&&old?.deadline!==f.delivery?{date:f.delivery}:{}),deadline:f.delivery,title:f.kind+' · '+f.title+' · '+f.content})
  save(rows)
  },x.id?btn('删除合作',()=>{if(confirm('同时移除该笔收入和未完成交付任务？')){save(db.rows.filter(r=>r.id!==x.id&&(r.adId!==x.id||r.done)));dialog.close()}}):'')
 }
@@ -294,8 +434,8 @@ function classify(x){
  const s=x.module+' '+x.title
  return groups[/论文|研究|学业/.test(s)?0:/面试|简历|投递|求职岗位/.test(s)?1:/作品集|开发|迭代/.test(s)?3:/AI|PRD|MVP|产品|竞品/.test(s)?2:/求职|职业/.test(s)?1:/英语|雅思/.test(s)?4:/自媒体|视频/.test(s)?5:/健康|装修|生活/.test(s)?6:7]
 }
-const parts=['completed','learned','output','next','project','image']
-const labels=['完成了什么','学会了什么','产出了什么','下一步','关联项目或作品','图片 HTTPS 链接']
+const parts=['completed','learned','output','next','project','image','projectURL']
+const labels=['完成了什么','学会了什么','产出了什么','下一步','关联项目或作品','图片 HTTPS 链接','项目 HTTPS 链接']
 async function thumbnail(file){
  const src=URL.createObjectURL(file)
  try{
@@ -307,7 +447,8 @@ async function thumbnail(file){
  }finally{URL.revokeObjectURL(src)}
 }
 function story(date,g,f){
- if(!groups.includes(g)||!parts.slice(0,3).some(k=>str(f[k]))||parts.some(k=>f[k]!=null&&typeof f[k]!=='string')||f.image&&!/^https:\/\//i.test(f.image))throw Error('请填写真实成果、正确分类及有效图片链接')
+ g=groups[groupNames.indexOf(g)]||g
+ if(f.projectURL&&!/^https:\/\//i.test(f.projectURL)||!groups.includes(g)||!parts.slice(0,3).some(k=>str(f[k]))||parts.some(k=>f[k]!=null&&typeof f[k]!=='string')||f.image&&!/^https:\/\//i.test(f.image))throw Error('请填写真实成果、正确分类及有效图片链接')
  return {type:'档案',id:'week-'+date+'-'+g,title:g,date,photo:typeof f.photo==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(f.photo)?f.photo:'',...Object.fromEntries(parts.map(k=>[k,f[k]||'']))}
 }
 function importWeek(data){
@@ -321,7 +462,7 @@ function importWeek(data){
 function journal(start,week){
  let projects=db.rows.filter(x=>x.type==='笔记'&&x.module==='作品集')
  function compose(g,f){
- modal('成长档案 · '+start,[['category','分类',g,g?[g]:groups],...parts.map((k,i)=>[k,labels[i],f[k],i<4?'area':i===4?[...new Set(['',...projects.map(x=>x.title),f.project||''])]:'url']),['photo','补充图片（压缩缩略图）','','file'],...(f.photo?[['keep','已有图片','保留',['保留','移除']]]:[])],async v=>{
+ modal('成长档案 · '+start,[['category','分类',groupNames[groups.indexOf(g)],g?[groupNames[groups.indexOf(g)]]:groupNames],...parts.map((k,i)=>[k,labels[i],f[k],i<4?'area':i===4?[...new Set(['',...projects.map(x=>x.title),f.project||''])]:'url']),['photo','补充图片（压缩缩略图）','','file'],...(f.photo?[['keep','已有图片','保留',['保留','移除']]]:[])],async v=>{
  v.photo=v.photo.size?await thumbnail(v.photo):v.keep==='保留'?f.photo:''
  let x=story(start,v.category,v)
  if(!g&&db.rows.some(r=>r.id===x.id))throw Error('已有该分类，请直接编辑')
@@ -335,58 +476,17 @@ function journal(start,week){
  if(!stored&&!a.length)return ''
  let f=stored||{completed:a.map(x=>x.title).join('\n'),output:a.map(x=>x.result).filter(Boolean).join('\n')}
  let project=projects.find(x=>x.title===f.project)
- return card(g,(f.photo?'<img alt="成果图片" style="width:100%" src="'+esc(f.photo)+'">':'')+parts.map((k,i)=>!f[k]?'':i===5?'<a target=_blank rel=noreferrer href="'+esc(f.image)+'">查看图片 ↗</a>':i===4&&project?btn(esc(f.project),()=>edit('笔记',project)):'<small>'+labels[i]+'</small><pre>'+esc(f[k])+'</pre>').join('')+
+ return card(groupNames[groups.indexOf(g)],(f.photo?'<img alt="成果图片" style="width:100%" src="'+esc(f.photo)+'">':'')+parts.map((k,i)=>!f[k]?'':i===6?'<a target=_blank rel=noreferrer href="'+esc(f.projectURL)+'">项目链接 ↗</a>':i===5?'<a target=_blank rel=noreferrer href="'+esc(f.image)+'">查看图片 ↗</a>':i===4&&project?btn(esc(f.project),()=>edit('笔记',project)):'<small>'+labels[i]+'</small><pre>'+esc(f[k])+'</pre>').join('')+
  (stored&&a.length?'<details><summary>本周任务成果</summary>'+a.map(x=>'<p>'+esc(x.title)+' '+esc(x.result)+'</p>').join('')+'</details>':'')+btn(stored?'编辑存档':'补充并保存',()=>compose(g,f)))
  }).join('')+card('原有复盘笔记',btn('新建笔记',()=>edit('笔记'))+list(db.rows.filter(x=>x.type==='笔记'&&x.module==='每周复盘')))
 }
-function nativePlan(){
- modal('iPhone 锁屏提醒',[['plan','打开系统「提醒事项」新建提醒，在详情设置时间，重复选每天或自定每周。每个时刻建一条。',habits().filter(h=>!h.off).map(h=>h.title+' · '+(h.times||'待设置')+' · '+(h.days||'每天')).join('\n'),'area']],()=>{},btn('复制时间表',async()=>{await navigator.clipboard.writeText(form.elements.plan.value);alert('已复制，不会自动创建系统提醒')}))
-}
-
-let pendingPlan=null
-if(location.hash.startsWith('#reminders=')){
- const payload=location.hash.slice(11)
- history.replaceState(null,'',location.pathname+location.search)
- try{
- const rows=JSON.parse(decodeURIComponent(payload))
- if(!Array.isArray(rows)||!rows.length||rows.length>50)throw Error()
- pendingPlan=rows.map(([id,title,times,off])=>{
- if(!/^(base[0-4]|meal-noon|water-pm|meal-pm)$/.test(id)||typeof off!=='boolean'||!str(times)||!str(title)||title.length>40)throw Error()
- return validate({id,title,times,off,type:'习惯',date:today(),days:daysOf})
- })
- }catch{alert('提醒链接格式有误，没有修改任何数据。')}
-}
-function previewPlan(){
- if(!pendingPlan||!session||dialog.open||busy||db.dirty||conflict)return
- const rows=pendingPlan
- const ids=new Set(rows.map(r=>r.id))
- if(ids.size!==rows.length||db.rows.some(x=>ids.has(x.id)&&x.type!=='习惯'))return alert('提醒编号冲突，请核对。')
- const old=db.rows.filter(x=>ids.has(x.id))
- dialog.showModal()
- form.innerHTML='<h2>更新生活提醒</h2><small>每天 · 北京时间 · 将更新当前账号的同编号提醒</small>'+
- rows.map(x=>'<div class="row item">'+esc(x.times)+'　'+esc(x.title)+'<small>'+(x.off?'关闭':'开启')+'</small></div>').join('')+
- (old.length?'<p>将替换 '+old.map(x=>esc(x.title)+' '+esc(x.times)).join('、')+'</p>':'')+
- '<button type=submit>确认并同步</button> <button type=button id=cancelPlan>取消</button>'
- $('#cancelPlan').onclick=()=>{pendingPlan=null;dialog.close()}
- dialog.oncancel=()=>{pendingPlan=null}
- form.onsubmit=e=>{
- e.preventDefault()
- try{
- if(busy||db.dirty||!session||localStorage.sulisSession!==JSON.stringify(session))throw Error('账号或同步状态改变，请重新打开')
- const other=db.rows.filter(x=>!ids.has(x.id))
- dialog.close();pendingPlan=null;page='习惯'
- save([...other,...rows])
- }catch(err){alert(err.message)}
- }
-}
-load();if(pendingPlan&&!session){page='设置';alert('请先登录 Sulis OS，登录成功后会显示提醒预览。')}
-render();sync()
-$('#notice').onclick=()=>go('习惯')
+load();try{snapshot(db)}catch{alert('浏览器空间不足，请先导出数据备份。')}render();sync()
 setInterval(pulse,15000)
-document.addEventListener('visibilitychange',pulse)
+document.addEventListener('visibilitychange',()=>{pulse();if(!document.hidden)sync()})
 pulse()
 addEventListener('online',()=>sync())
 addEventListener('storage',e=>{if(e.key==='sulisSession'||e.key===key)location.reload()})
 setInterval(()=>{if(!document.hidden&&!dialog.open)sync()},30000)
 if('serviceWorker'in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(reg=>{document.addEventListener('visibilitychange',()=>{if(!document.hidden)reg.update().catch(()=>{})})})
+
 
