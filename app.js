@@ -230,7 +230,7 @@ function settings(){
  await request('/auth/v1/logout',{},'POST',session.access_token)
  localStorage.removeItem(key+'-before11');localStorage.removeItem(key+'-before12');localStorage.removeItem(key);setSession(null)
  }):'<p>本机试用区与账号隔离。登录前请先导出，登录后导入。仅在个人设备保存数据。</p>'+btn('登录',()=>auth(false),'active')+btn('注册',()=>auth(true)))+
- card('数据管理 · V1.2.7',(localStorage.getItem(key+'-before12')?btn('导出首次修改前快照',()=>backup(JSON.parse(localStorage.getItem(key+'-before12')).rows)):'')+btn('导出备份',()=>backup())+btn('导入 / 恢复',imports)+btn('清空记录',()=>{if(prompt('会同步清空当前空间。请输入「清空」')==='清空')save([])}))
+ card('数据管理 · V1.2.8',(localStorage.getItem(key+'-before12')?btn('导出首次修改前快照',()=>backup(JSON.parse(localStorage.getItem(key+'-before12')).rows)):'')+btn('导出备份',()=>backup())+btn('导入 / 恢复',imports)+btn('清空记录',()=>{if(prompt('会同步清空当前空间。请输入「清空」')==='清空')save([])}))
 }
 document.onclick=async e=>{let b=e.target.closest('[data-i]');if(b)try{await actions[b.dataset.i]()}catch(err){alert(err.message)}}
 document.body.classList.toggle('dark',localStorage.mode?localStorage.mode==='dark':matchMedia('(prefers-color-scheme: dark)').matches)
@@ -412,24 +412,36 @@ function periodForm(r={},finish=false){
  },r.id?btn('删除记录',()=>{if(confirm('删除这条经期记录？')){save(db.rows.filter(x=>x.id!==r.id));dialog.close()}}):'')
  for(const k of ['date','end'])form.elements[k].max=today()
 }
+function forecast(r,now=today()){
+ if(!r?.end)return null
+ const from=shift(r.date,28),next=shift(r.date,36)
+ if(next<=r.end||next<now)return null
+ return {from:from>r.end?from:shift(r.end,1),next}
+}
+const shortDay=d=>d.slice(5).replace('-','/')
 function cycleCalendar(start=today().slice(0,7)+'-01'){
  const dt=new Date(start);dt.setUTCMonth(dt.getUTCMonth()+1)
  const end=dt.toISOString().slice(0,10),rs=periods()
+ const prediction=forecast(rs[0])
  const open=d=>{dialog.close();cycleCalendar(d)}
+ const info=prediction?'<p class=estimate>'+btn('预计下次开始 · '+prediction.next+' ›',()=>open(prediction.next.slice(0,7)+'-01'))+'<small>参考范围 '+prediction.from+' 至 '+prediction.next+'<br>从上次开始日推算 28–36 天，按 36 天重点标记。仅供参考。</small></p>':''
  const change=x=>{dialog.close();periodForm(x)}
  let cells='<i></i>'.repeat(weekIndex(start))
  for(let d=start;d<end;d=shift(d,1)){
  const r=rs.find(x=>x.date<=d&&d<=(x.end||today()))
- cells+=d>today()?'<i></i>':btn(String(+d.slice(-2)),()=>change(r||{date:d}),r?'marked':'')
+ const mark=r?'marked':prediction&&d>=prediction.from&&d<=prediction.next?(d===prediction.next?'possible likely':'possible'):''
+ cells+=d>today()?'<span class="'+mark+'">'+Number(d.slice(-2))+'</span>':btn(String(+d.slice(-2)),()=>change(r||{date:d}),mark)
  }
- form.innerHTML='<div class=rail><h2>经期日历</h2>'+btn('关闭',()=>dialog.close())+'</div><div class=rail>'+btn('‹',()=>open(shift(start,-1).slice(0,7)+'-01'))+start.slice(0,7)+btn('›',()=>open(end))+'</div><div class=cycleGrid>'+Array.from(daysOf,x=>'<small>'+x+'</small>').join('')+cells+'</div><small>点日期补记或修改 · 仅显示已记录的经期</small><h3>历史记录</h3>'+rs.map((x,i)=>'<div class="item">'+btn(x.date+' 至 '+(x.end||'进行中')+' · '+duration(x.date,x.end||today())+' 天',()=>change(x))+(rs[i+1]?'<br><small>距上次开始 '+(duration(rs[i+1].date,x.date)-1)+' 天</small>':'')+'</div>').join('')+'<p><small>记录随账户同步，包含在完整 JSON 备份中。</small></p>'
+ form.innerHTML='<div class=rail><h2>经期日历</h2>'+btn('关闭',()=>dialog.close())+'</div><div class=rail>'+btn('‹',()=>open(shift(start,-1).slice(0,7)+'-01'))+start.slice(0,7)+btn('›',()=>open(end))+'</div><div class=cycleGrid>'+Array.from(daysOf,x=>'<small>'+x+'</small>').join('')+cells+'</div><small>实心为记录，虚线为预测。点已过日期可补记。</small>'+info+'<h3>历史记录</h3>'+rs.map((x,i)=>'<div class="item">'+btn(x.date+' 至 '+(x.end||'进行中')+' · '+duration(x.date,x.end||today())+' 天',()=>change(x))+(rs[i+1]?'<br><small>距上次开始 '+(duration(rs[i+1].date,x.date)-1)+' 天</small>':'')+'</div>').join('')+'<p><small>记录随账户同步，包含在完整 JSON 备份中。</small></p>'
  form.onsubmit=e=>e.preventDefault()
  dialog.showModal();dialog.scrollTop=0
 }
 function decks(waterHabit){
  const recent=periods()[0],active=recent&&!recent.end
  const label=active?'第 '+duration(recent.date,today())+' 天':recent?'上次 '+duration(recent.date,recent.end)+' 天':'暂无记录'
- const cycle='<section class=cycleCard><svg viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="32" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="1 6.18" stroke-linecap="round"/><path d="M40 18C34 30 24 38 24 46a16 16 0 0032 0C56 38 46 30 40 18" fill="currentColor" opacity=".75"/></svg><div><b>生理周期</b><strong>'+label+'</strong><small>'+(recent?'开始于 '+recent.date:'按实际日期记录')+'</small></div><div>'+btn(active?'结束经期':'开始经期',()=>periodForm(active?recent:{},active))+btn('经期日历',()=>cycleCalendar())+'</div></section>'
+ const prediction=forecast(recent)
+ const summary=prediction?'<b>生理周期</b><strong>预计 '+shortDay(prediction.next)+'</strong><small>范围 '+shortDay(prediction.from)+'–'+shortDay(prediction.next)+'</small><small>'+label+'</small>':'<b>生理周期</b><strong>'+label+'</strong><small>'+(recent?'开始于 '+recent.date:'按实际日期记录')+'</small>'
+ const cycle='<section class=cycleCard><svg viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="32" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="1 6.18" stroke-linecap="round"/><path d="M40 18C34 30 24 38 24 46a16 16 0 0032 0C56 38 46 30 40 18" fill="currentColor" opacity=".75"/></svg><div>'+summary+'</div><div>'+btn(active?'结束经期':'开始经期',()=>periodForm(active?recent:{},active))+btn('经期日历',()=>cycleCalendar())+'</div></section>'
  if(!waterHabit)return cycle
  return '<div class=deck>'+waterPanel(waterHabit)+cycle+'</div><div class=pips>'+['今日饮水','生理周期'].map((name,i)=>btn('<i aria-label="'+name+'"></i>',()=>{$('.deck').scrollLeft=i*$('.deck').clientWidth},slide===i?'on':'')).join('')+'</div>'
 }
