@@ -129,12 +129,27 @@ body.finance{padding:max(6px,env(safe-area-inset-top)) 5% calc(76px + env(safe-a
 .dailyHome{padding-bottom:20px}
 @media(max-width:374px){.dailyHome .dailyGrid .dailyTile{grid-template-columns:32px minmax(0,1fr) 88px;gap:0 7px;padding:12px 10px}.dailyHome .dailyTile>svg{width:29px}.dailyHome .dailyGrid .cycle .tileHead{gap:4px}.dailyHome .dailyGrid .tileHead button{font-size:12px}.dailyHome .dailyGrid .tapTile span{font-size:13px}}
 .nutri{display:grid;grid-template-columns:1fr 1fr;gap:6px}.nutri div{background:var(--soft);padding:8px 12px;border-radius:12px}#nutrition{margin-bottom:12px}#nutrition h3{font-size:16px}.dailyHome .dailyGrid .sleep .tileHead button{font-size:12px;white-space:normal;padding:2px 0}
-form:has(.clearGoal)>.row:last-child,form:has(.photoBar)>.row:last-child,.photoBar{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}
-form .clearGoal{margin:6px 0 0;padding:6px 0;background:none;color:inherit;font-size:14px}
-form:has(.clearGoal)>.row:last-child{border-top:1px solid #9994;padding-top:16px}
-form:has(.clearGoal)>.row:last-child button[type=submit]{order:2}
+
+.dialogActions,.photoBar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:16px}
+.dialogActions{border-top:1px solid #ab927b52;padding-top:15px}
+.dialogActions>button:only-child{grid-column:1/-1}
+.dialogActions button{width:100%;min-height:46px;font-weight:600}
+form>h2:focus{outline:none}
+form>label{margin:14px 0}
+form>label>:is(input,select,textarea){margin-top:5px;min-width:0}
+.formExtras,.formExtras>.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.formExtras:not(:empty){margin-top:14px}
+.formExtras>:not(button){width:100%;min-width:0}
+.formExtras>:empty{display:none}
+.formExtras button{font-size:14px}
+.formExtras .secondaryReset{background:transparent;color:var(--muted);padding:6px 0;text-align:left;flex-basis:100%}
+.formExtras button:not(.secondaryReset){flex:1 1 auto}
+.recentMeals button{margin:6px 6px 0 0;font-size:14px}
+dialog form>.rail:first-child{gap:12px;align-items:center;margin-bottom:14px}
+dialog form>.rail:first-child h2{margin:0}
+dialog form>.rail:first-child button{flex-shrink:0}
 form .photoBar label{position:relative;display:grid;place-items:center;overflow:hidden;min-height:48px;border-radius:14px;background:#875634;color:white;margin:0}
 form .photoBar label+label{background:#99816b33;color:inherit}
 form .photoBar input{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
 .photoBar,#guesses{margin-bottom:10px}#guesses button{margin:5px 6px 0 0}
-</style><header><b><img src=sun.png> SULIS OS</b><small id=status></small><button id=theme aria-label=主题>◐</button></header><small>Grow towards the light.</small><main></main><nav></nav><dialog><form></form></dialog><script src="app.js?v=134"></script></html>
+</style><header><b><img src=sun.png> SULIS OS</b><small id=status></small><button id=theme aria-label=主题>◐</button></header><small>Grow towards the light.</small><main></main><nav></nav><dialog><form></form></dialog><script src="app.js?v=135"></script></html>

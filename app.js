@@ -76,12 +76,17 @@ const btn=(title,fn,cls='')=>'<button type=button class="'+cls+'" data-i="'+(act
 const card=(t,b,c='')=>'<article class="'+c+'"><h2>'+t+'</h2>'+b+'</article>'
 const dialog=$('dialog'),form=$('form')
 function modal(title,fields,submit,extra=''){
- form.innerHTML='<h2>'+esc(title)+'</h2>'+fields.map(([name,label,v='',type='text'])=>{
+ const editing=fields.length>0
+ form.innerHTML='<h2 tabindex="-1" autofocus>'+esc(title)+'</h2>'+fields.map(([name,label,v='',type='text'])=>{
  let tag=Array.isArray(type)?'<select name="'+name+'">'+type.map(o=>'<option '+(o===v?'selected':'')+'>'+esc(o)+'</option>').join('')+'</select>':type==='area'?'<textarea name="'+name+'">'+esc(v)+'</textarea>':'<input name="'+name+'" type="'+type+'" value="'+esc(v)+'">'
  return '<label>'+label+tag+'</label>'
- }).join('')+extra+'<div class=row><button type=submit>确认</button>'+btn('取消',()=>dialog.close())+'</div>'
+ }).join('')+'<div class="formExtras">'+extra+'</div><div class="dialogActions">'+(editing?btn('取消',()=>dialog.close())+'<button type=submit>确认</button>':btn('关闭',()=>dialog.close()))+'</div>'
+ const extras=form.querySelector('.formExtras')
+ if(editing)for(const b of extras.querySelectorAll('button')){
+ if(/^(清除|删除|移除|撤销)/.test(b.textContent)){b.classList.add('secondaryReset');extras.append(b)}
+ }
  form.onsubmit=async e=>{e.preventDefault();try{await submit(Object.fromEntries(new FormData(form)));dialog.close()}catch(err){alert(err.message)}}
- dialog.showModal()
+ dialog.showModal();dialog.scrollTop=0
 }
 function imports(){
  modal('计划 / 备份 / 个人资料',[['json','粘贴 JSON','','area'],['file','或选择 JSON 文件','','file']],async f=>ingest(JSON.parse(f.file.size?await f.file.text():f.json)),btn('读取剪贴板并导入',async()=>{ingest(JSON.parse(await navigator.clipboard.readText()));dialog.close()}))
@@ -231,7 +236,7 @@ function settings(){
  await request('/auth/v1/logout',{},'POST',session.access_token)
  localStorage.removeItem(key+'-before11');localStorage.removeItem(key+'-before12');localStorage.removeItem(key);setSession(null)
  }):'<p>本机试用区与账号隔离。登录前请先导出，登录后导入。仅在个人设备保存数据。</p>'+btn('登录',()=>auth(false),'active')+btn('注册',()=>auth(true)))+
- card('数据管理 · V1.3.4',(localStorage.getItem(key+'-before12')?btn('导出首次修改前快照',()=>backup(JSON.parse(localStorage.getItem(key+'-before12')).rows)):'')+btn('导出备份',()=>backup())+btn('导入 / 恢复',imports)+btn('清空记录',()=>{if(prompt('会同步清空当前空间。请输入「清空」')==='清空')save([])}))
+ card('数据管理 · V1.3.5',(localStorage.getItem(key+'-before12')?btn('导出首次修改前快照',()=>backup(JSON.parse(localStorage.getItem(key+'-before12')).rows)):'')+btn('导出备份',()=>backup())+btn('导入 / 恢复',imports)+btn('清空记录',()=>{if(prompt('会同步清空当前空间。请输入「清空」')==='清空')save([])}))
 }
 document.onclick=async e=>{let b=e.target.closest('[data-i]');if(b)try{await actions[b.dataset.i]()}catch(err){alert(err.message)}}
 document.body.classList.toggle('dark',localStorage.mode?localStorage.mode==='dark':matchMedia('(prefers-color-scheme: dark)').matches)
@@ -441,7 +446,7 @@ function wordGoal(h){
  const n=Number(f.goal)
  if(!Number.isSafeInteger(n)||n<1)throw Error('请输入正整数')
  put(cfg({...h,goal:n,unit:'词'}))
- },h.goal?btn('清除目标',()=>{put(cfg({...h,goal:0}));dialog.close()},'clearGoal'):'')
+ },h.goal?btn('清除目标',()=>{put(cfg({...h,goal:0}));dialog.close()}):'')
 }
 function cycleCalendar(start=today().slice(0,7)+'-01'){
  const dt=new Date(start);dt.setUTCMonth(dt.getUTCMonth()+1)
@@ -526,9 +531,23 @@ function dietForm(h,date=today()){
  if(!f.notes.trim())throw Error('请填写饮食记录')
  put({type:'足迹',id,hid:'diet',date,title:h.title,value:'✓',notes:f.notes.trim()})
  },'<div id="nutrition"></div><details><summary>支持的食物与份量</summary><small>米粥按每碗含熟饭70g，时蔬按混合蔬菜，烤鸭包按小包估算。鸡蛋按每个 50g，米饭按每碗 150g。可直接填 '+Object.keys(dishes).join('、')+'。可加半份、小份或大份（0.5、0.75、1.5 倍），其他食材请填克数。未注明的蔬果按生重，调味和烹调油需另记。</small><p>'+foodTable.map(x=>x[0].split('|')[0]).join('、')+'</p><a target="_blank" rel="noreferrer" href="https://fdc.nal.usda.gov/download-datasets/">USDA SR Legacy · 2018</a></details><div class=row>'+btn('‹ 前一天',()=>navigate(shift(date,-1)))+(date<today()?btn('后一天 ›',()=>navigate(shift(date,1))):'')+(old?btn('删除当天饮食',()=>{if(confirm('删除当天饮食？')){save(db.rows.filter(x=>x.id!==id));dialog.close()}}):'')+'</div>')
- const input=form.elements.notes;input.blur()
+ const input=form.elements.notes
+ const recent=[...new Set(db.rows.filter(r=>r.type==='足迹'&&r.hid==='diet'&&!r.cleared&&r.date<date&&r.notes)
+ .sort((a,b)=>b.date.localeCompare(a.date)).flatMap(r=>r.notes.split(/[，,、；;\n]+/).map(s=>s.trim())).filter(s=>s&&s.length<32&&estimateDiet(s).items.length))].slice(0,6)
+ if(recent.length){
+ const history=document.createElement('details')
+ history.className='recentMeals'
+ history.innerHTML='<summary>最近吃过 · 点选添加</summary>'
+ for(const name of recent){
+ const b=document.createElement('button')
+ b.type='button';b.textContent=name
+ b.onclick=()=>{input.value+=(input.value.trim()?'，':'')+name;preview()}
+ history.append(b)
+ }
+ input.parentElement.after(history)
+ }
  input.placeholder='番茄炒蛋，半份米饭，苹果'
- input.parentElement.insertAdjacentHTML('beforebegin','<div class=photoBar><label>拍照识别<input type=file accept="image/*" capture="environment" id=mealCamera></label><label>从相册选<input type=file accept="image/*" id=mealPhoto></label></div><small>本机识别 · 首次约 150 MB，建议用 Wi-Fi</small><div id=guesses aria-live=polite></div>')
+ input.parentElement.insertAdjacentHTML('beforebegin','<div class=photoBar><label>拍照识别<input type=file accept="image/*" capture="environment" id=mealCamera></label><label>从相册选<input type=file accept="image/*" id=mealPhoto></label></div><small>仅匹配下方菜品库 · 首次约 150 MB，建议用 Wi-Fi</small><div id=guesses aria-live=polite></div>')
  for(const field of form.querySelectorAll('.photoBar input'))field.onchange=async()=>{
  const fields=form.querySelectorAll('.photoBar input')
  fields.forEach(x=>x.disabled=true)
@@ -754,7 +773,7 @@ async function guessMeal(field,input,out){
  visionFrame.onload=run
  document.body.appendChild(visionFrame)
  })
- out.textContent='点选符合的菜名，猜错可直接手填。份量按默认值估算。'
+ out.textContent='仅为相似菜名。没有匹配项时，请手动输入。'
  for(const label of results){
  const name=Object.keys(dishes)[labels.indexOf(label)]
  if(!name)continue
