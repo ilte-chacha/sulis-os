@@ -54,7 +54,7 @@ function values(rows,h){
  }
 }
 
-// Scriptable · Sulis OS 1.2.2. A separate Supabase session is held in Keychain.
+// Scriptable · Sulis OS 1.2.3. A separate Supabase session is held in Keychain.
 const prefix='sulis.os.12.',today=localDay()
 const get=(k,d)=>Keychain.contains(prefix+k)?JSON.parse(Keychain.get(prefix+k)):d
 const set=(k,v)=>Keychain.set(prefix+k,JSON.stringify(v))
@@ -62,7 +62,7 @@ let session=get('auth',null)
 const inApp=config.runsInApp
 async function api(path,method='GET',body,token){
  const req=new Request(host+path)
- req.timeoutInterval=12;req.method=method
+ req.timeoutInterval=6;req.method=method
  req.headers={apikey,'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token,Prefer:'return=representation'}:{})}
  if(body)req.body=JSON.stringify(body)
  let data=await req.loadJSON()
@@ -101,7 +101,7 @@ async function refresh(){
  let queue=get('pending.'+uid,[]),rows=union(row?row.records:[],queue)
  if(queue.length&&(!row||rows.length!==row.records.length)){
  const body={revision:row?row.revision+1:1,records:rows}
- const written=await api(row?path+'&revision=eq.'+row.revision:'/rest/v1/sulis_v1',row?'PATCH':'POST',body,session.access)
+ const written=await api(row?path+'&select=revision&revision=eq.'+row.revision:'/rest/v1/sulis_v1?select=revision',row?'PATCH':'POST',body,session.access)
  if(!written.length)continue
  }
  cache(rows)
@@ -178,12 +178,21 @@ function draw(rows,small){
  widget.refreshAfterDate=new Date(Date.now()+15*60000)
 
  if(small&&config.runsInWidget){
+ if(String(args.widgetParameter||'').trim().toLowerCase()==='fast'){
+ widget.url='shortcuts://run-shortcut?name=SulisWater&input=text&text='+encodeURIComponent('sulis-water-'+tapKey())
+ return widget
+ }
  const link=URLScheme.forRunningScript()
  widget.url=link+(link.includes('?')?'&':'?')+'sulisWater='+encodeURIComponent(tapKey())
  }
  return widget
 }
 async function main(){
+ if(!config.runsInWidget&&args.shortcutParameter!=null){
+ const input=String(args.shortcutParameter).trim()
+ if(!input.startsWith('sulis-water-'))throw Error('请将运行脚本的参数设为快捷指令输入')
+ return await tap(input.slice('sulis-water-'.length))
+ }
  if(inApp&&!config.runsInWidget){
  const token=URLScheme.parameter('sulisWater')
  if(token)return await tap(token)
@@ -209,5 +218,5 @@ async function main(){
  if(n===3)return await draw(local(),true).presentSmall()
 
 }
-try{await main()}catch(e){if(inApp){const a=new Alert();a.title='未完成操作';a.message=String(e.message);a.addAction('好');await a.presentAlert()}}
+try{await main()}catch(e){if(!config.runsInWidget&&args.shortcutParameter!=null)throw e;if(inApp){const a=new Alert();a.title='未完成操作';a.message=String(e.message);a.addAction('好');await a.presentAlert()}}
 Script.complete()

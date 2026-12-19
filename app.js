@@ -225,7 +225,7 @@ function settings(){
  await request('/auth/v1/logout',{},'POST',session.access_token)
  localStorage.removeItem(key+'-before11');localStorage.removeItem(key+'-before12');localStorage.removeItem(key);setSession(null)
  }):'<p>本机试用区与账号隔离。登录前请先导出，登录后导入。仅在个人设备保存数据。</p>'+btn('登录',()=>auth(false),'active')+btn('注册',()=>auth(true)))+
- card('数据管理 · V1.2.2',(localStorage.getItem(key+'-before12')?btn('导出首次修改前快照',()=>backup(JSON.parse(localStorage.getItem(key+'-before12')).rows)):'')+btn('导出备份',()=>backup())+btn('导入 / 恢复',imports)+btn('清空记录',()=>{if(prompt('会同步清空当前空间。请输入「清空」')==='清空')save([])}))
+ card('数据管理 · V1.2.3',(localStorage.getItem(key+'-before12')?btn('导出首次修改前快照',()=>backup(JSON.parse(localStorage.getItem(key+'-before12')).rows)):'')+btn('导出备份',()=>backup())+btn('导入 / 恢复',imports)+btn('清空记录',()=>{if(prompt('会同步清空当前空间。请输入「清空」')==='清空')save([])}))
 }
 document.onclick=async e=>{let b=e.target.closest('[data-i]');if(b)try{await actions[b.dataset.i]()}catch(err){alert(err.message)}}
 document.body.classList.toggle('dark',localStorage.mode?localStorage.mode==='dark':matchMedia('(prefers-color-scheme: dark)').matches)
@@ -414,7 +414,7 @@ function widgetPrefs(){
  })
 }
 function widgetHelp(){
- return card('iPhone 小组件',btn('选择生活足迹展示项',widgetPrefs)+btn('复制 Scriptable 脚本',async()=>{let r=await fetch('./Sulis.js?v=122');if(!r.ok)throw Error('请联网后重试');let code=await r.text();if(!code.includes('Script.complete()'))throw Error('脚本不可用');try{await navigator.clipboard.writeText(code);alert('已复制，粘贴至 Scriptable 新脚本')}catch{modal('全选并复制',[['code','脚本',code,'area']],()=>{})}})+'<p>安装 Scriptable，复制 <a href="./Sulis.js?v=122" target="_blank" rel="noopener">组件脚本</a> 建立 Sulis 脚本并运行登录。主屏幕添加两个 Scriptable 小组件，分别选中号和小号，长按编辑，Script 都选 Sulis。</p><small>使用同一账号。点小号组件自动记录 200 ml，3 秒内防连点。中号仅展示。撤销在习惯页顶部。系统决定刷新时间。</small>')
+ return card('iPhone 小组件',btn('选择生活足迹展示项',widgetPrefs)+btn('复制 Scriptable 脚本',async()=>{let r=await fetch('./Sulis.js?v=123');if(!r.ok)throw Error('请联网后重试');let code=await r.text();if(!code.includes('Script.complete()'))throw Error('脚本不可用');try{await navigator.clipboard.writeText(code);alert('已复制，粘贴至 Scriptable 新脚本')}catch{modal('全选并复制',[['code','脚本',code,'area']],()=>{})}})+'<p>安装 Scriptable，复制 <a href="./Sulis.js?v=123" target="_blank" rel="noopener">组件脚本</a> 建立 Sulis 脚本并运行登录。主屏幕添加两个 Scriptable 小组件，分别选中号和小号，长按编辑，Script 都选 Sulis。</p><small>使用同一账号。点小号组件自动记录 200 ml，3 秒内防连点。中号仅展示。撤销在习惯页顶部。系统决定刷新时间。</small><details><summary>小号快速返回桌面（可选）</summary><p>在快捷指令中新建 SulisWater。第一步添加「前往主屏幕」，第二步添加 Scriptable 的 Run Script，选 Sulis，参数选「快捷指令输入」，关闭运行时显示和在 App 中运行（如有）。长按小号组件编辑，Parameter 填 fast。清空参数可恢复普通模式。</p></details><small>首次可能要求授权。</small>')
 }
 let lastDay=today()
 function pulse(){
@@ -498,6 +498,7 @@ addEventListener('online',()=>sync())
 addEventListener('storage',e=>{if(e.key==='sulisSession'||e.key===key)location.reload()})
 setInterval(()=>{if(!document.hidden&&!dialog.open)sync()},30000)
 if('serviceWorker'in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(reg=>{document.addEventListener('visibilitychange',()=>{if(!document.hidden)reg.update().catch(()=>{})})})
+
 
 
 
