@@ -77,4 +77,19 @@ body.finance{padding:max(6px,env(safe-area-inset-top)) 5% calc(76px + env(safe-a
 @media(max-width:365px){.cycleCard{grid-template-columns:19% 1fr auto;padding:4px;gap:4px}.cycleCard strong{font-size:16px}.cycleCard small{font-size:10px}.track .cycleCard button{font-size:12px}}
 @media(max-height:620px){.track .pips button{min-height:14px}.cycleCard svg{max-width:50px}.track .cycleCard button{min-height:26px}}
 .cycleGrid span{display:grid;place-items:center;min-height:36px;color:var(--muted)}.cycleGrid .possible{border:1px dashed #d08394;border-radius:12px;color:var(--ink)}.cycleGrid .likely{background:#d0839433;border:2px dashed #d08394;font-weight:bold}.estimate small{display:block;margin-top:6px}.cycleCard strong{font-size:clamp(15px,4.5vw,20px)}
-</style><header><b><img src=sun.png> SULIS OS</b><small id=status></small><button id=theme aria-label=主题>◐</button></header><small>Grow towards the light.</small><main></main><nav></nav><dialog><form></form></dialog><script src="app.js?v=128"></script></html>
+
+.dailyHome{max-width:650px;margin:auto}.dailyHome h1{font-size:23px;margin:0 auto 0 0}
+.dailyHome .rail{gap:9px}.dailyHome button{font-size:14px;min-height:34px;padding:5px 10px}
+.dailyGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0}
+.dailyTile{--tone:#4f9bc2;display:flex;flex-direction:column;padding:10px 13px;border:1px solid color-mix(in srgb,var(--tone) 30%,transparent);border-radius:21px;height:clamp(121px,calc((100dvh - 300px - env(safe-area-inset-top) - env(safe-area-inset-bottom))/3),205px);background:color-mix(in srgb,var(--tone) 11%,var(--card))}
+.dailyTile.words{--tone:#a288d2}.dailyTile.sport{--tone:#689e80}.dailyTile.sleep{--tone:#d09c41}.dailyTile.other{--tone:#b88b69}.dailyTile.cycle{--tone:#cd798e}
+.tileHead{display:flex;align-items:center;justify-content:space-between;min-height:27px;gap:3px}
+.tileHead b,.tapTile span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tileHead button,.dailyTile .amount{background:none;min-height:26px;padding:0;font-size:12px;flex-shrink:0}
+.dailyTile .tapTile{padding:0;display:flex;flex-direction:column;align-items:center;justify-content:space-evenly;flex:1;min-height:0;background:none}
+.dailyTile svg{width:48px;max-height:50%;min-height:0;stroke:currentColor;stroke-width:1.65;stroke-linejoin:round;stroke-linecap:round;fill:none;color:color-mix(in srgb,var(--tone) 85%,var(--ink))}
+.tapTile span{border-radius:20px;background:color-mix(in srgb,var(--tone) 19%,transparent);padding:4px 10px;max-width:100%;flex-shrink:0;font-size:14px}
+.checked span{background:color-mix(in srgb,var(--tone) 55%,var(--card));font-weight:600}
+.dailyTile .amount{font-size:13px;font-weight:600}
+@media(max-height:740px){.dailyGrid{gap:8px;margin:7px 0}.dailyTile{height:clamp(110px,calc((100dvh - 197px - env(safe-area-inset-bottom) - env(safe-area-inset-top))/3),180px);padding:5px 9px}.dailyTile svg{width:37px}.dailyHome .rail button{font-size:12px;padding:3px 6px}.tileHead b{font-size:14px}.tapTile span{padding:2px 8px;font-size:13px}}
+</style><header><b><img src=sun.png> SULIS OS</b><small id=status></small><button id=theme aria-label=主题>◐</button></header><small>Grow towards the light.</small><main></main><nav></nav><dialog><form></form></dialog><script src="app.js?v=129"></script></html>
