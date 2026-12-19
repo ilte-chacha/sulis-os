@@ -61,4 +61,19 @@ body.finance{padding:max(6px,env(safe-area-inset-top)) 5% calc(76px + env(safe-a
 .accounts .totals+.rail button{flex:1}
 @media(max-height:740px){.finance header{display:none}.accounts article{padding:8px 12px}.accounts h2{margin:0}.accounts strong{font-size:19px}.spark{height:26px}.accounts .rail button,.accounts input,.accounts .more{min-height:36px;padding-block:2px}}
 @media(max-height:610px){.accounts h1{font-size:20px}.accounts article{padding:5px 10px}.accounts .rail button,.accounts .more,.accounts input{min-height:34px;font-size:12px}.accounts .totals{margin:0 0 4px}.spark{height:19px}}
-</style><header><b><img src=sun.png> SULIS OS</b><small id=status></small><button id=theme aria-label=主题>◐</button></header><small>Grow towards the light.</small><main></main><nav></nav><dialog><form></form></dialog><script src="app.js?v=126"></script></html>
+
+.deck{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;gap:0}
+.deck::-webkit-scrollbar{display:none}.deck>section{flex:0 0 100%;min-width:0;scroll-snap-align:start}
+.track .deck .waterbox,.cycleCard{margin:0}
+.cycleCard{display:grid;grid-template-columns:26% 1fr auto;align-items:center;gap:8px;color:#783e50;background:#fcf0f2;border:1px solid #cd879338;border-radius:20px;padding:6px 12px}
+.dark .cycleCard{color:#fed9de;background:#402c32}
+.cycleCard svg{width:100%;max-width:85px;justify-self:center;color:#d08394}
+.cycleCard strong,.cycleCard small{display:block;color:inherit}.cycleCard strong{font-size:20px}.cycleCard small{font-size:12px}
+.cycleCard button{display:block;background:#cd879329;color:inherit;margin:3px 0}
+.pips{display:flex;justify-content:center}.track .pips button{background:none;padding:0 7px;min-height:20px}
+.pips i{display:block;width:6px;height:6px;background:var(--muted);border-radius:6px;opacity:.3}.pips .on i{width:15px;opacity:1}
+.cycleGrid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center;margin:10px 0}
+.cycleGrid button{padding:0;background:none;min-height:36px}.cycleGrid .marked{background:#efb8c4;color:#48212d}
+@media(max-width:365px){.cycleCard{grid-template-columns:19% 1fr auto;padding:4px;gap:4px}.cycleCard strong{font-size:16px}.cycleCard small{font-size:10px}.track .cycleCard button{font-size:12px}}
+@media(max-height:620px){.track .pips button{min-height:14px}.cycleCard svg{max-width:50px}.track .cycleCard button{min-height:26px}}
+</style><header><b><img src=sun.png> SULIS OS</b><small id=status></small><button id=theme aria-label=主题>◐</button></header><small>Grow towards the light.</small><main></main><nav></nav><dialog><form></form></dialog><script src="app.js?v=127"></script></html>

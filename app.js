@@ -42,6 +42,7 @@ function validate(x){
  if(x.type==='任务'&&(!str(x.module)||!['P0','P1','P2'].includes(x.priority)||!Number.isInteger(x.minutes)||x.minutes<0||typeof x.done!=='boolean'))throw Error('请检查模块、优先级、分钟及完成状态')
  if(types.slice(3,7).includes(x.type)&&!(Number.isSafeInteger(x.cents)&&x.cents>0))throw Error('金额须为正数')
  for(let k of ['notes','criteria','source','module','category','link'])if(x[k]!=null&&typeof x[k]!=='string')throw Error(k+' 应为文本')
+ if(period(x)&&(x.date>today()||x.end&&(!validDate(x.end)||x.end<x.date||x.end>today())))throw Error('请检查经期起止日期')
  if(x.link&&!/^https:\/\//i.test(x.link))throw Error('请填写 HTTPS 链接')
  if(x.deadline&&!validDate(x.deadline))throw Error('截止日期错误')
  if(x.type==='档案')return story(x.date,x.title,x)
@@ -88,6 +89,7 @@ function imports(){
 const templates={作品集:'背景\n用户痛点\n解决方案\n功能设计\n迭代\n测试结果\n成果',每周复盘:'本周成果\n问题\n遗漏事项\n下周目标',自媒体:'报价\n交付日期\n回款状态\n修改要求'}
 function edit(type,x={}) {
  if(type==='预算')return
+ if(period(x))return periodForm(x)
  if(type==='档案'){day=x.date;go('每周复盘');return}
  if(type==='合作'||x.adIncome)return ad(db.rows.find(r=>r.id===x.id))
  if(['习惯','打卡','足迹','饮水','撤销饮水','组件设置','足迹设置','稍后'].includes(type))return go('习惯')
@@ -155,6 +157,7 @@ function render(){
  document.body.classList.toggle('finance',page==='财务')
  document.body.classList.toggle('tracking',page==='习惯')
  $('main').innerHTML=h
+ if(page==='习惯')bindDeck()
  if($('main input'))$('main input').onchange=e=>{if(validDate(e.target.value)){day=e.target.value;render()}}
  $('#status').textContent=session?(db.dirty?'待同步':'云端账户'):'仅本机'
 }
@@ -227,7 +230,7 @@ function settings(){
  await request('/auth/v1/logout',{},'POST',session.access_token)
  localStorage.removeItem(key+'-before11');localStorage.removeItem(key+'-before12');localStorage.removeItem(key);setSession(null)
  }):'<p>本机试用区与账号隔离。登录前请先导出，登录后导入。仅在个人设备保存数据。</p>'+btn('登录',()=>auth(false),'active')+btn('注册',()=>auth(true)))+
- card('数据管理 · V1.2.6',(localStorage.getItem(key+'-before12')?btn('导出首次修改前快照',()=>backup(JSON.parse(localStorage.getItem(key+'-before12')).rows)):'')+btn('导出备份',()=>backup())+btn('导入 / 恢复',imports)+btn('清空记录',()=>{if(prompt('会同步清空当前空间。请输入「清空」')==='清空')save([])}))
+ card('数据管理 · V1.2.7',(localStorage.getItem(key+'-before12')?btn('导出首次修改前快照',()=>backup(JSON.parse(localStorage.getItem(key+'-before12')).rows)):'')+btn('导出备份',()=>backup())+btn('导入 / 恢复',imports)+btn('清空记录',()=>{if(prompt('会同步清空当前空间。请输入「清空」')==='清空')save([])}))
 }
 document.onclick=async e=>{let b=e.target.closest('[data-i]');if(b)try{await actions[b.dataset.i]()}catch(err){alert(err.message)}}
 document.body.classList.toggle('dark',localStorage.mode?localStorage.mode==='dark':matchMedia('(prefers-color-scheme: dark)').matches)
@@ -396,6 +399,46 @@ function waterPanel(h){
  '<strong>'+ml+'</strong> <small>ml / '+goal+' ml</small><div class=beads>'+Array.from({length:n},(_,i)=>'<i class="'+(ml>=Math.min(goal,(i+1)*(n===24&&goal>4800?goal/n:200))?'lit':'')+'"></i>').join('')+'</div>'+
  btn('饮水明细',()=>drinkDay(today()))+btn('设置目标',()=>configure(h))+'</div></section>'
 }
+let slide=0
+const period=r=>r.type==='笔记'&&r.kind==='cycle'
+const periods=()=>db.rows.filter(period).sort((a,b)=>b.date.localeCompare(a.date))
+const duration=(start,end)=>1+Math.round((Date.parse(end)-Date.parse(start))/86400000)
+function periodForm(r={},finish=false){
+ modal('记录经期',[['date','开始日期',r.date||today(),'date'],['end','结束日期（进行中留空）',finish?today():r.end||'','date'],['notes','备注（可选）',r.notes,'area']],f=>{
+ const item={...r,...f,id:r.id||crypto.randomUUID(),type:'笔记',kind:'cycle',title:'经期记录',module:'健康',category:'生理周期'}
+ validate(item)
+ if(periods().some(x=>x.id!==item.id&&x.date<=(item.end||today())&&item.date<=(x.end||today())))throw Error('与已有经期重叠，请在经期日历里修改原记录')
+ put(item)
+ },r.id?btn('删除记录',()=>{if(confirm('删除这条经期记录？')){save(db.rows.filter(x=>x.id!==r.id));dialog.close()}}):'')
+ for(const k of ['date','end'])form.elements[k].max=today()
+}
+function cycleCalendar(start=today().slice(0,7)+'-01'){
+ const dt=new Date(start);dt.setUTCMonth(dt.getUTCMonth()+1)
+ const end=dt.toISOString().slice(0,10),rs=periods()
+ const open=d=>{dialog.close();cycleCalendar(d)}
+ const change=x=>{dialog.close();periodForm(x)}
+ let cells='<i></i>'.repeat(weekIndex(start))
+ for(let d=start;d<end;d=shift(d,1)){
+ const r=rs.find(x=>x.date<=d&&d<=(x.end||today()))
+ cells+=d>today()?'<i></i>':btn(String(+d.slice(-2)),()=>change(r||{date:d}),r?'marked':'')
+ }
+ form.innerHTML='<div class=rail><h2>经期日历</h2>'+btn('关闭',()=>dialog.close())+'</div><div class=rail>'+btn('‹',()=>open(shift(start,-1).slice(0,7)+'-01'))+start.slice(0,7)+btn('›',()=>open(end))+'</div><div class=cycleGrid>'+Array.from(daysOf,x=>'<small>'+x+'</small>').join('')+cells+'</div><small>点日期补记或修改 · 仅显示已记录的经期</small><h3>历史记录</h3>'+rs.map((x,i)=>'<div class="item">'+btn(x.date+' 至 '+(x.end||'进行中')+' · '+duration(x.date,x.end||today())+' 天',()=>change(x))+(rs[i+1]?'<br><small>距上次开始 '+(duration(rs[i+1].date,x.date)-1)+' 天</small>':'')+'</div>').join('')+'<p><small>记录随账户同步，包含在完整 JSON 备份中。</small></p>'
+ form.onsubmit=e=>e.preventDefault()
+ dialog.showModal();dialog.scrollTop=0
+}
+function decks(waterHabit){
+ const recent=periods()[0],active=recent&&!recent.end
+ const label=active?'第 '+duration(recent.date,today())+' 天':recent?'上次 '+duration(recent.date,recent.end)+' 天':'暂无记录'
+ const cycle='<section class=cycleCard><svg viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="32" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="1 6.18" stroke-linecap="round"/><path d="M40 18C34 30 24 38 24 46a16 16 0 0032 0C56 38 46 30 40 18" fill="currentColor" opacity=".75"/></svg><div><b>生理周期</b><strong>'+label+'</strong><small>'+(recent?'开始于 '+recent.date:'按实际日期记录')+'</small></div><div>'+btn(active?'结束经期':'开始经期',()=>periodForm(active?recent:{},active))+btn('经期日历',()=>cycleCalendar())+'</div></section>'
+ if(!waterHabit)return cycle
+ return '<div class=deck>'+waterPanel(waterHabit)+cycle+'</div><div class=pips>'+['今日饮水','生理周期'].map((name,i)=>btn('<i aria-label="'+name+'"></i>',()=>{$('.deck').scrollLeft=i*$('.deck').clientWidth},slide===i?'on':'')).join('')+'</div>'
+}
+function bindDeck(){
+ const deck=$('.deck')
+ if(!deck)return
+ deck.scrollLeft=slide*deck.clientWidth
+ deck.onscroll=()=>{if(!deck.isConnected)return;slide=Number(deck.scrollLeft>deck.clientWidth/2);document.querySelectorAll('.pips button').forEach((b,i)=>b.classList.toggle('on',i===slide))}
+}
 let habitIndex=0
 function life(){
  const hs=models(db.rows),visible=hs.filter(x=>!x.hidden)
@@ -410,7 +453,7 @@ function life(){
  habitIndex=Math.min(habitIndex,Math.max(0,Math.ceil(visible.length/count)-1))
  const section=visible.slice(habitIndex*count,habitIndex*count+count)
  const change=n=>{habitIndex=(habitIndex+n+Math.ceil(visible.length/count))%Math.ceil(visible.length/count);render()}
- return '<div class=track>'+waterPanel(visible.find(h=>h.id==='water'))+'<div class=rail><b>生活足迹</b>'+['周','月','年'].map(t=>btn(t,()=>{span=t;habitIndex=0;render()},span===t?'active':'')).join('')+btn('管理',manage)+'</div><div class=rail>'+btn('‹',()=>movePeriod(-1))+'<small>'+label+'</small>'+btn('›',()=>movePeriod(1))+btn('今天',()=>{lifeDay=today();render()})+'</div>'+
+ return '<div class=track>'+decks(visible.find(h=>h.id==='water'))+'<div class=rail><b>生活足迹</b>'+['周','月','年'].map(t=>btn(t,()=>{span=t;habitIndex=0;render()},span===t?'active':'')).join('')+btn('管理',manage)+'</div><div class=rail>'+btn('‹',()=>movePeriod(-1))+'<small>'+label+'</small>'+btn('›',()=>movePeriod(1))+btn('今天',()=>{lifeDay=today();render()})+'</div>'+
  (weekly?'<div class="strip captions"><small>习惯</small>'+dates.map((d,i)=>'<small class="'+(d===today()?'now':'')+'">'+daysOf[i]+'<br>'+Number(d.slice(-2))+'</small>').join('')+'<small>今日</small></div>':'')+
  section.map(h=>{
  let value=values(db.rows,h),w=h.id==='water',v=w&&water(db.rows,today()).length?sum(water(db.rows,today()),'ml')+'ml':value(today()),goal=!simpleHabit(h)&&h.goal?' · 目标 '+h.goal+esc(h.unit):''
@@ -420,7 +463,7 @@ function life(){
  let desc=d+' '+(v||'未记录')
  return btn('<span aria-label="'+esc(desc)+'" title="'+esc(desc)+'">'+(span==='年'?'':+d.slice(-2))+'</span>',()=>detail(h,d),(v?'solid ':'')+(d===today()?'current':''))
  }).join('')+'</div>'
- if(!weekly)return '<div class=rail>'+btn(esc(h.title),()=>simpleHabit(h)?detail(h,today()):configure(h))+'<small>'+esc(v)+goal+'</small>'+btn(simpleHabit(h)?(v?'撤销':'打卡'):'记录',()=>detail(h,today()))+'</div>'+dots
+ if(!weekly)return '<div class=rail>'+btn(esc(h.title),()=>simpleHabit(h)?detail(h,today()):configure(h))+(v==='✓'?'':'<small>'+esc(v)+goal+'</small>')+btn(simpleHabit(h)?(v?'撤销':'打卡'):'记录',()=>detail(h,today()))+'</div>'+dots
  return '<div class=strip style="--tone:'+h.color+'">'+btn(esc(h.title),()=>detail(h,today()),'habitName')+dates.map(d=>d>today()?'<i></i>':btn('<i aria-label="'+d+' '+esc(value(d)||'未记录')+'"></i>',()=>detail(h,d),value(d)?'hit':'')).join('')+btn(esc(v||'＋'),()=>w?drinkDay(today()):quick(h),'mark')+'</div>'
  }).join('')+'<div class=rail>'+btn('健康记录',()=>go('健康'))+(visible.length>count?btn('‹ 上一组',()=>change(-1))+btn('下一组 ›',()=>change(1)):'')+btn('＋ 习惯',()=>configure())+'</div></div>'
 }
