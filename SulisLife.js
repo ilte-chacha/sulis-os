@@ -1,3 +1,4 @@
+// SULIS LIFE · CLEAR 2 · 中号透明版
 const host='https://kenjutratwrpbuhnlnwu.supabase.co', apikey='sb_publishable_0K_DcFY45MroW__AhioNXw_UQ4PFOZL'
 
 const localDay=()=>new Date(Date.now()+28800000).toISOString().slice(0,10)
@@ -116,24 +117,13 @@ function lifeGlass(rows,dark,clear){
  if(align==='right')d.setTextAlignedRight()
  else if(align==='center')d.setTextAlignedCenter()
  else d.setTextAlignedLeft()
+ if(dark){d.setTextColor(new Color('000000',.38));d.drawTextInRect(String(s),new Rect(x,y+.7,w,n+5))}
  d.setTextColor(new Color(c))
  d.drawTextInRect(String(s),new Rect(x,y,w,n+5))
  }
- if(!clear)rect(0,0,344,164,dark?'222431':'f6f1eb')
- glow(14,8,185,dark?'976543':'ffce97',clear?.009:.029)
- glow(306,13,185,dark?'68609a':'c7bbfa',clear?.008:.032)
- glow(180,177,164,dark?'316e77':'98dfdf',clear?.007:.028)
- rect(0,0,344,164,dark?'171823':'ffffff',clear?.29:dark?.11:.24)
- rect(0,0,344,1,'ffffff',.56)
- rect(0,1,1,163,'ffffff',.24)
  const pos=weekIndex(today),cx=i=>105+i*25
  const px=cx(pos)
- function pill(x,y,w,h,c,a){
- const path=new Path();path.addRoundedRect(new Rect(x-w/2,y,w,h),w/2,w/2)
- fill(c,a);d.addPath(path);d.fillPath()
- }
- pill(px,28,21,129,'ffffff',dark?.31:.85)
- pill(px,29,19,127,dark?'373444':'ffffff',dark?.8:.44)
+ rect(px-6,45,12,1,ink,.85)
  text(18,10,180,'S U L I S   ·   M Y  L I F E',8.5,true,'left',sub)
  text(247,9,79,today.slice(5).replace('-',' / '),10,true,'right',sub)
  text(17,28,77,'生活足迹',16,true)
@@ -150,7 +140,7 @@ function lifeGlass(rows,dark,clear){
  circle(x,y,5.1,h.color)
  circle(x-1.35,y-1.8,1.55,'ffffff',.34)
  }else{
- circle(x,y,4.7,ink,.065);circle(x,y,4.4,h.color,.23)
+ circle(x,y,4.3,ink,.19)
  }
  }
  text(269,y-7,57,cut(v(today),7),11,true,'right')
@@ -161,14 +151,36 @@ async function main(){
  if(!session&&inApp)await login()
  const w=new ListWidget()
  if(!session){w.addText('请先运行 Sulis 登录');Script.setWidget(w);return}
- const dark=Device.isUsingDarkAppearance(),rows=await records()
+ const rows=await records()
  const param=String(args.widgetParameter||'').trim().toLowerCase()
  const v=Device.systemVersion().split('.').map(Number)
  let clear=false
- if(param!=='frost'&&(v[0]>27||v[0]===27&&v[1]>=2)){
+ if(param!=='wall'&&(v[0]>27||v[0]===27&&v[1]>=2)){
  try{if(typeof w.backgroundStyle==='string'){w.backgroundStyle='transparent';clear=w.backgroundStyle==='transparent'}}catch{}
  }
- w.backgroundColor=new Color(dark?'262532':'f5f1eb')
+ const fm=FileManager.local(),file=fm.joinPath(fm.documentsDirectory(),'SulisLife-background.png')
+ if(inApp){
+ const a=new Alert();a.title='生活足迹 · 透明版'
+ a.message=clear?'系统支持透明。桌面参数留空即可。':'系统未启用透明。选一张相同壁纸的空白主屏幕截图，按当前中间位置自动裁切。仅保存到本机。'
+ a.addAction('预览');a.addAction('选择空白桌面截图 · 中间位置');a.addAction('选择已裁好的横向壁纸');a.addAction('清除本机壁纸');a.addCancelAction('取消')
+ const n=await a.presentSheet()
+ if(n<0)return
+ if(n===3&&fm.fileExists(file))fm.remove(file)
+ if(n===1||n===2){
+ const photo=await Photos.fromLibrary()
+ if(!photo)return
+ const ratio=photo.size.height/photo.size.width
+ if(n===1&&Math.abs(ratio-2.17)>.08)throw Error('请选择未裁剪的竖屏主屏幕截图')
+ const ctx=new DrawContext();ctx.size=new Size(1098,514);ctx.respectScreenScale=false
+ ctx.drawImageInRect(photo,n===1?new Rect(-91,-906,1280,1280*ratio):new Rect(0,0,1098,514))
+ fm.writeImage(file,ctx.getImage());if(clear)w.backgroundStyle='default';clear=false
+ }
+ }
+ if(!clear){
+ if(fm.fileExists(file))w.backgroundImage=fm.readImage(file)
+ else w.backgroundColor=new Color('494443')
+ }
+ const dark=param!=='darktext'
  w.setPadding(0,0,0,0)
  const image=w.addImage(lifeGlass(rows,dark,clear))
  image.applyFittingContentMode()
