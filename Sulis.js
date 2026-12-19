@@ -54,7 +54,7 @@ function values(rows,h){
  }
 }
 
-// Scriptable · Sulis OS 1.2.1. A separate Supabase session is held in Keychain.
+// Scriptable · Sulis OS 1.2.2. A separate Supabase session is held in Keychain.
 const prefix='sulis.os.12.',today=localDay()
 const get=(k,d)=>Keychain.contains(prefix+k)?JSON.parse(Keychain.get(prefix+k)):d
 const set=(k,v)=>Keychain.set(prefix+k,JSON.stringify(v))
@@ -87,14 +87,49 @@ function cache(rows){
  const {photo,notes,...rest}=x;return x.type==="饮水"?x:rest})
  set('cache.'+session.user,filtered)
 }
+function union(rows,events){
+ const ids=new Set(rows.map(r=>r.id))
+ return rows.concat(events.filter(e=>!ids.has(e.id)))
+}
 async function refresh(){
  const uid=session.user
  if(session.exp<Date.now()/1000+120)await auth({refresh_token:session.refresh})
  if(uid!==session.user)throw Error('请重新登录')
- const [row]=await api('/rest/v1/sulis_v1?owner=eq.'+uid,'GET',null,session.access)
- cache(row?row.records:[])
+ const path='/rest/v1/sulis_v1?owner=eq.'+uid
+ for(let i=0;i<3;i++){
+ let [row]=await api(path,'GET',null,session.access)
+ let queue=get('pending.'+uid,[]),rows=union(row?row.records:[],queue)
+ if(queue.length&&(!row||rows.length!==row.records.length)){
+ const body={revision:row?row.revision+1:1,records:rows}
+ const written=await api(row?path+'&revision=eq.'+row.revision:'/rest/v1/sulis_v1',row?'PATCH':'POST',body,session.access)
+ if(!written.length)continue
+ }
+ cache(rows)
+ if(queue.length)set('pending.'+uid,get('pending.'+uid,[]).filter(x=>!queue.some(y=>x.id===y.id)))
+ return
+ }
+ throw Error('请稍后同步')
 }
-function local(){return get('cache.'+session.user,[])}
+function local(){
+ return union(get('cache.'+session.user,[]),get('pending.'+session.user,[]))
+}
+
+function tapKey(){
+ const key='tap.'+session.user
+ let value=get(key,null)
+ if(!value){value=UUID.string();set(key,value)}
+ return value
+}
+async function tap(token){
+ if(!session||token!==tapKey())throw Error('请先在 Scriptable 中运行 Sulis 登录并刷新小组件')
+ const key='pending.'+session.user,stamp=Date.now(),last='lastTap.'+session.user
+ const elapsed=stamp-get(last,0)
+ if(elapsed>=0&&elapsed<3000)return
+ const event={id:UUID.string(),date:localDay(),stamp,time:clockCN(),type:'饮水',title:'饮水',ml:200}
+ set(key,union(get(key,[]),[event]))
+ set(last,stamp)
+ try{await refresh()}catch{console.log('饮水已保存在本机，待下次联网同步')}
+}
 function draw(rows,small){
  const dc=new DrawContext(),W=small?160:340,H=160
  dc.size=new Size(W,H);dc.opaque=false;dc.respectScreenScale=true
@@ -142,9 +177,17 @@ function draw(rows,small){
  widget.backgroundImage=dc.getImage()
  widget.refreshAfterDate=new Date(Date.now()+15*60000)
 
+ if(small&&config.runsInWidget){
+ const link=URLScheme.forRunningScript()
+ widget.url=link+(link.includes('?')?'&':'?')+'sulisWater='+encodeURIComponent(tapKey())
+ }
  return widget
 }
 async function main(){
+ if(inApp&&!config.runsInWidget){
+ const token=URLScheme.parameter('sulisWater')
+ if(token)return await tap(token)
+ }
  if(!session&&inApp)await login()
  if(!session){let w=new ListWidget();w.addText('请在 Scriptable 运行 Sulis 登录');Script.setWidget(w);return}
  let online=true
@@ -152,7 +195,7 @@ async function main(){
  if(!inApp){Script.setWidget(draw(local(),config.widgetFamily==='small'));return}
  let a=new Alert()
  a.title='今日饮水 · '+water(local(),today).reduce((n,r)=>n+r.ml,0)+' ml'
- a.message=get('pending.'+session.user,[]).length?'旧脚本尚有离线记录，先用旧版完成同步。':online?'已同步':'正在使用本机缓存，联网后请再次运行'
+ a.message=get('pending.'+session.user,[]).length?'有饮水待同步，请联网后重试。':online?'已同步':'正在使用本机缓存，联网后请再次运行'
  for(const s of ['预览生活足迹','预览今日饮水','重新登录','退出并清除缓存'])a.addAction(s)
  a.addCancelAction('关闭')
  let n=await a.presentSheet();if(n>=0)n+=2
@@ -160,7 +203,7 @@ async function main(){
  if(n===4){await login();return}
  if(n===5){
  if(get('pending.'+session.user,[]).length)throw Error('有未同步的饮水记录')
- set('cache.'+session.user,[]);set('auth',null);return
+ set('cache.'+session.user,[]);set('tap.'+session.user,null);set('auth',null);return
  }
  if(n===2)return await draw(local(),false).presentMedium()
  if(n===3)return await draw(local(),true).presentSmall()
