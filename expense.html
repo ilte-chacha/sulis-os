@@ -1,0 +1,12 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>快捷支出 · Sulis</title>
+<style>body{max-width:480px;margin:6vh auto;padding:22px;background:#faf6ef;color:#423830;font:16px/1.8 system-ui}button{display:block;background:#80573a;color:white;border:0;padding:14px 18px;border-radius:16px;width:100%;font-size:16px}textarea{width:100%;height:160px}small{letter-spacing:2px}li{padding:5px}a{color:inherit}</style>
+<small>SULIS · FINANCE</small><h1>快捷支出 · ¥</h1><button disabled>正在加载</button><textarea hidden readonly></textarea>
+<ol><li>在 Scriptable 新建脚本 SulisExpense，粘贴并保存。沿用饮水脚本登录的账号。</li><li>快捷指令中新建「记支出」。添加「询问输入」，选数字，提示填「支出金额」。</li><li>添加 Scriptable 的 Run Script，选择 SulisExpense，Input Type 选 Text，添加新项目，选择上一步的「询问输入」结果。关闭运行时打开。</li><li>添加「显示结果」，选脚本输出。将快捷指令添加到主屏幕。</li></ol><p>付款后手动输入金额，不读取支付信息。默认未分类，可在财务明细修改。若提示待同步，联网后单独运行脚本重试上一笔。</p><a href="SulisExpense.js?v=124">查看脚本源文件</a>
+<script>
+const b=document.querySelector('button'),box=document.querySelector('textarea')
+fetch('SulisExpense.js?v=124',{cache:'no-store'}).then(r=>r.text()).then(s=>{
+ if(!s.includes('SulisExpense · 1.2.4'))throw Error()
+ b.disabled=false;b.textContent='复制支出脚本'
+ b.onclick=async()=>{try{await navigator.clipboard.writeText(s);b.textContent='已复制，请新建脚本'}catch{box.hidden=false;box.value=s;box.select();b.textContent='请长按下方内容全选并复制'}}
+}).catch(()=>b.textContent='请刷新或打开下方源文件')
+</script></html>

@@ -22,9 +22,21 @@ summary,aside>button{padding:14px 0;cursor:pointer;font-size:14px;font-weight:60
 body{padding-bottom:calc(130px + env(safe-area-inset-bottom))}html{scroll-padding-bottom:130px}.agenda article{padding:14px 16px;border-radius:16px;margin:12px 0}.agenda article h2{font-size:16px;margin:0}.line{display:flex;align-items:flex-start;gap:6px;border-top:1px solid var(--line);margin-top:9px}.line details{flex:1;min-width:0}.line summary{font-size:16px;border:0;padding:8px 0;font-weight:500;list-style:none}.line summary small{font-size:12px}.line .tick{width:30px;margin-top:9px}.finished .tick span{background:#8b947d;color:white}.agenda article button:not(.tick){color:var(--muted);padding:6px}.agenda em{padding:4px 7px}.agenda aside{padding-top:10px}#notice{width:100%;margin:6px auto}pre{overflow-wrap:anywhere}dialog{max-height:82dvh}body.dark{color-scheme:dark}
 .selector{justify-content:space-between;margin:10px 0;font-size:14px}.life{padding:16px}.life h2{margin:0}.life h2 .row{justify-content:space-between}.life button{font-size:14px}.life h2 button{background:none;color:var(--muted)}.dots{display:grid;grid-template-columns:repeat(7,1fr);margin:14px 0;text-align:center;align-items:center}.dots button{min-width:0;background:none;padding:0;display:grid;place-items:center}.dots span{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:color-mix(in srgb,var(--tone) 18%,transparent);font-size:12px}.dots .solid span{background:var(--tone);color:#241e19;text-shadow:0 0 2px #fff9}.dots .current span{outline:1px solid var(--muted);outline-offset:2px}.year{grid-template-columns:repeat(21,minmax(0,1fr))}.year span{width:9px;height:9px;font-size:0}.year button{min-height:19px}.life strong{min-width:0;overflow-wrap:anywhere}input[type=color]{height:48px}body{padding-bottom:calc(140px + env(safe-area-inset-bottom))}nav{z-index:3}
 .waterbox{background:#eff8fc;border:1px solid #badced80;border-radius:20px;padding:12px 16px 6px 8px;display:grid;grid-template-columns:34% 1fr;align-items:center;gap:10px;margin:12px 0 22px;color:#284f67}.dark .waterbox{background:#22323b;color:#d3eefa}.waterbox button,.waterbox small{color:inherit;background:none;padding:0 5px 0 0;font-size:13px}.waterbox small{opacity:.8}.waterbox b{font-size:17px}.waterbox .row{justify-content:space-between;min-height:44px}.waterbox strong{font:600 30px system-ui}.waterbox .cup{padding:0;display:grid;justify-items:center;gap:4px;font-weight:bold}.cup svg{width:min(90%,102px)}.cup span{background:#abdcf655;padding:5px 10px;border-radius:18px}.beads{display:flex;gap:4px;margin:9px 0 0;flex-wrap:wrap}.beads i{width:8px;height:8px;border-radius:50%;background:#80b9d64a}.beads i.lit{background:#44a6d8}.waterbox button+button{margin-left:10px}.waterbox button:active{opacity:.55}
-</style><header><b><img src=sun.png> SULIS OS</b><small id=status></small><button id=theme aria-label=主题>◐</button></header><small>Grow towards the light.</small><main></main><nav></nav><dialog><form></form></dialog><script src="app.js?v=123"></script></html>
-
-
-
-
-
+.rail{display:flex;align-items:center;justify-content:space-between;gap:4px}
+body.tracking{padding: max(6px,env(safe-area-inset-top)) 4% calc(74px + env(safe-area-inset-bottom))}
+.tracking header+small{display:none}.track{max-width:650px;margin:auto}
+.track .waterbox{margin:6px 0 9px;padding:6px 12px;grid-template-columns:29% 1fr}
+.track .cup svg{width:65px}.track .waterbox strong{font-size:23px}.track .waterbox .row{min-height:0}
+.track button,.track .waterbox .row button{min-height:33px;padding:3px 8px;font-size:14px}
+.track .rail{margin:4px 0}.track .rail b{margin-right:auto;font-size:18px}
+.strip{display:grid;grid-template-columns:21% repeat(7,1fr) 17%;align-items:center;text-align:center;border-bottom:1px solid var(--line);min-height:clamp(40px,7dvh,64px)}
+.strip button{background:none;padding:0;min-width:0;min-height:40px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.strip .habitName{text-align:left;font-weight:600}.strip .mark{font-size:12px;background:var(--soft);min-height:30px}
+.strip i{display:block;width:11px;height:11px;border-radius:50%;margin:auto}
+.strip button i{background:var(--tone);opacity:.22}.strip .hit i{opacity:1}
+.captions{min-height:38px}.captions small{font-size:12px;line-height:1.35}.captions .now{font-weight:700;color:var(--ink)}
+.track .dots{margin:6px 0}.track .dots:not(.year) button{min-height:clamp(32px,6dvh,48px)}
+.track .dots.year button{padding:0;min-height:14px}.track .year{grid-template-columns:repeat(28,minmax(0,1fr));grid-auto-rows:clamp(14px,2.3dvh,21px)}
+@media(max-height:620px){.track .strip,.track .strip button{min-height:30px}.track .waterbox button{font-size:12px}.track .rail button{font-size:12px}}
+@media(max-height:730px){.tracking header{display:none}.track .waterbox{margin:0;padding:3px 8px}.track .cup svg{width:48px}.track .beads{margin:1px 0}.strip{min-height:40px}.track .rail{margin:2px 0}}
+</style><header><b><img src=sun.png> SULIS OS</b><small id=status></small><button id=theme aria-label=主题>◐</button></header><small>Grow towards the light.</small><main></main><nav></nav><dialog><form></form></dialog><script src="app.js?v=124"></script></html>

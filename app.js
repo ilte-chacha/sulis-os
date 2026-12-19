@@ -87,6 +87,7 @@ function imports(){
 }
 const templates={作品集:'背景\n用户痛点\n解决方案\n功能设计\n迭代\n测试结果\n成果',每周复盘:'本周成果\n问题\n遗漏事项\n下周目标',自媒体:'报价\n交付日期\n回款状态\n修改要求'}
 function edit(type,x={}) {
+ if(type==='预算')return
  if(type==='档案'){day=x.date;go('每周复盘');return}
  if(type==='合作'||x.adIncome)return ad(db.rows.find(r=>r.id===x.id))
  if(['习惯','打卡','足迹','饮水','撤销饮水','组件设置','足迹设置','稍后'].includes(type))return go('习惯')
@@ -141,17 +142,18 @@ function render(){
  h=life()
  }else if(page==='财务'){
  h+=ledger(rows,month)
- rows=rows.concat(rows.filter(r=>r.type==='合作'&&r.received&&r.paid<=today()).map(r=>({...r,type:'收入',category:'广告收入',adIncome:true,cents:r.received,date:r.paid})))
- let a=rows.filter(x=>types.slice(3,7).includes(x.type)&&x.date.startsWith(month)),total=(t,d='')=>sum(a.filter(x=>x.type===t&&x.date.endsWith(d)),'cents')/100
+ rows=rows.concat(rows.filter(r=>r.type==='合作'&&r.received&&r.paid<=today()).flatMap(r=>{const entry=(date,cents)=>({...r,type:'收入',category:'广告收入',adIncome:true,cents,date});return r.priorAmount?[entry(r.priorPaid,r.priorAmount),entry(r.paid,r.received-r.priorAmount)]:[entry(r.paid,r.received)]}))
+ let moneyTypes=['收入','支出','储蓄目标'],a=rows.filter(x=>moneyTypes.includes(x.type)&&x.date.startsWith(month)),total=(t,d='')=>sum(a.filter(x=>x.type===t&&x.date.endsWith(d)),'cents')/100
  let vals=Array.from({length:new Date(Date.UTC(+month.slice(0,4),+month.slice(5),0)).getUTCDate()},(_,i)=>total('支出','-'+String(i+1).padStart(2,'0')))
- h+=card(month+' 月度收支',types.slice(3,7).map(t=>'<p>'+btn('＋ '+t,()=>edit(t))+'　¥ '+total(t).toFixed(2)+'</p>').join('')+incomes.map(c=>'<small>'+c+'　¥'+(sum(a.filter(x=>x.type==='收入'&&incomeName(x.category)===c),'cents')/100).toFixed(2)+'</small><br>').join('')+'每日支出<div style="display:flex;align-items:end;height:80px;gap:3px">'+vals.map((v,i)=>'<i title="'+(i+1)+'日 ¥'+v+'" style="flex:1;background:#c08c58;height:'+(1+75*v/Math.max(1,...vals))+'px"></i>').join('')+'</div>','hero')+card('明细',btn('导出本月',()=>backup(a.map(x=>x.adIncome?db.rows.find(y=>y.id===x.id):x)))+list(a))
+ h+=card(month+' 月度收支',moneyTypes.map(t=>'<p>'+btn('＋ '+t,()=>edit(t))+'　¥ '+total(t).toFixed(2)+'</p>').join('')+incomes.map(c=>'<small>'+c+'　¥'+(sum(a.filter(x=>x.type==='收入'&&incomeName(x.category)===c),'cents')/100).toFixed(2)+'</small><br>').join('')+'每日支出<div style="display:flex;align-items:end;height:80px;gap:3px">'+vals.map((v,i)=>'<i title="'+(i+1)+'日 ¥'+v+'" style="flex:1;background:#c08c58;height:'+(1+75*v/Math.max(1,...vals))+'px"></i>').join('')+'</div>','hero')+card('明细',btn('导出本月',()=>backup([...new Set(a.map(x=>x.adIncome?db.rows.find(y=>y.id===x.id):x))]))+list(a))
  }else if(page==='空间'){
- h+=card('全局搜索', '<input id=q placeholder="搜索记录、标签、归档" value="'+esc(query)+'">'+btn('搜索',()=>{query=$('#q').value;render()})+(query?list(rows.filter(x=>JSON.stringify(x).includes(query))):''))+grid
+ h+=card('全局搜索', '<input id=q placeholder="搜索记录、标签、归档" value="'+esc(query)+'">'+btn('搜索',()=>{query=$('#q').value;render()})+(query?list(rows.filter(x=>x.type!=='预算'&&JSON.stringify(x).includes(query))):''))+grid
  }else if(modules[page]){
  let a=tasks.filter(x=>x.module===page)
  if(page==='每周复盘')h+=journal(start,week)
  else h+=card('任务',btn('＋ 添加任务',()=>edit('任务'))+list(a))+card('资料与记录',btn('＋ 新建记录',()=>edit('笔记'),'active')+list(rows.filter(x=>x.type==='笔记'&&x.module===page&&x.state!=='归档')))
  }else h+=settings()
+ document.body.classList.toggle('tracking',page==='习惯')
  $('main').innerHTML=h
  if($('main input'))$('main input').onchange=e=>{if(validDate(e.target.value)){day=e.target.value;render()}}
  $('#status').textContent=session?(db.dirty?'待同步':'云端账户'):'仅本机'
@@ -225,7 +227,7 @@ function settings(){
  await request('/auth/v1/logout',{},'POST',session.access_token)
  localStorage.removeItem(key+'-before11');localStorage.removeItem(key+'-before12');localStorage.removeItem(key);setSession(null)
  }):'<p>本机试用区与账号隔离。登录前请先导出，登录后导入。仅在个人设备保存数据。</p>'+btn('登录',()=>auth(false),'active')+btn('注册',()=>auth(true)))+
- card('数据管理 · V1.2.3',(localStorage.getItem(key+'-before12')?btn('导出首次修改前快照',()=>backup(JSON.parse(localStorage.getItem(key+'-before12')).rows)):'')+btn('导出备份',()=>backup())+btn('导入 / 恢复',imports)+btn('清空记录',()=>{if(prompt('会同步清空当前空间。请输入「清空」')==='清空')save([])}))
+ card('数据管理 · V1.2.4',(localStorage.getItem(key+'-before12')?btn('导出首次修改前快照',()=>backup(JSON.parse(localStorage.getItem(key+'-before12')).rows)):'')+btn('导出备份',()=>backup())+btn('导入 / 恢复',imports)+btn('清空记录',()=>{if(prompt('会同步清空当前空间。请输入「清空」')==='清空')save([])}))
 }
 document.onclick=async e=>{let b=e.target.closest('[data-i]');if(b)try{await actions[b.dataset.i]()}catch(err){alert(err.message)}}
 document.body.classList.toggle('dark',localStorage.mode?localStorage.mode==='dark':matchMedia('(prefers-color-scheme: dark)').matches)
@@ -383,6 +385,7 @@ function waterPanel(h){
  '<strong>'+ml+'</strong> <small>ml / '+goal+' ml</small><div class=beads>'+Array.from({length:n},(_,i)=>'<i class="'+(ml>=Math.min(goal,(i+1)*(n===24&&goal>4800?goal/n:200))?'lit':'')+'"></i>').join('')+'</div>'+
  btn('饮水明细',()=>drinkDay(today()))+btn('设置目标',()=>configure(h))+'</div></section>'
 }
+let habitIndex=0
 function life(){
  const hs=models(db.rows),visible=hs.filter(x=>!x.hidden)
  const start=span==='周'?monday(lifeDay):span==='月'?lifeDay.slice(0,7)+'-01':lifeDay.slice(0,4)+'-01-01'
@@ -391,8 +394,14 @@ function life(){
  let dates=[]
  for(let d=start;d<end;d=shift(d,1))dates.push(d)
  let label=span==='周'?start+' — '+shift(end,-1).slice(5):start.slice(0,span==='年'?4:7)
- return waterPanel(visible.find(h=>h.id==='water'))+'<h1>生活足迹</h1><div class="row selector">'+['周','月','年'].map(t=>btn(t,()=>{span=t;render()},span===t?'active':'')).join('')+btn('今天',()=>{lifeDay=today();render()})+btn('健康记录',()=>go('健康'))+'</div><div class="row selector">'+btn('‹',()=>movePeriod(-1))+label+btn('›',()=>movePeriod(1))+'</div>'+
- visible.map(h=>{
+ const manage=()=>modal('管理习惯',[],()=>{},hs.map(h=>btn((h.hidden?'已隐藏 · ':'')+esc(h.title),()=>{dialog.close();configure(h)})).join('')+btn('＋ 新增习惯',()=>{dialog.close();configure()})+(hs.some(x=>x.id==='water')?'':btn('恢复饮水',()=>{dialog.close();save(db.rows.filter(x=>x.id!=='cfg:water'))})))
+ const weekly=span==='周',count=weekly?5:1
+ habitIndex=Math.min(habitIndex,Math.max(0,Math.ceil(visible.length/count)-1))
+ const section=visible.slice(habitIndex*count,habitIndex*count+count)
+ const change=n=>{habitIndex=(habitIndex+n+Math.ceil(visible.length/count))%Math.ceil(visible.length/count);render()}
+ return '<div class=track>'+waterPanel(visible.find(h=>h.id==='water'))+'<div class=rail><b>生活足迹</b>'+['周','月','年'].map(t=>btn(t,()=>{span=t;habitIndex=0;render()},span===t?'active':'')).join('')+btn('管理',manage)+'</div><div class=rail>'+btn('‹',()=>movePeriod(-1))+'<small>'+label+'</small>'+btn('›',()=>movePeriod(1))+btn('今天',()=>{lifeDay=today();render()})+'</div>'+
+ (weekly?'<div class="strip captions"><small>习惯</small>'+dates.map((d,i)=>'<small class="'+(d===today()?'now':'')+'">'+daysOf[i]+'<br>'+Number(d.slice(-2))+'</small>').join('')+'<small>今日</small></div>':'')+
+ section.map(h=>{
  let value=values(db.rows,h),w=h.id==='water',v=w&&water(db.rows,today()).length?sum(water(db.rows,today()),'ml')+'ml':value(today()),goal=h.goal?' · 目标 '+h.goal+esc(h.unit):''
  let dots='<div class="dots '+(span==='年'?'year':'')+'" style="--tone:'+h.color+'">'+(span==='年'?'':Array.from(daysOf,x=>'<small>'+x+'</small>').join(''))+'<i></i>'.repeat(weekIndex(start))+dates.map(d=>{
  let v=value(d)
@@ -400,9 +409,9 @@ function life(){
  let desc=d+' '+(v||'未记录')
  return btn('<span aria-label="'+esc(desc)+'" title="'+esc(desc)+'">'+(span==='年'?'':+d.slice(-2))+'</span>',()=>detail(h,d),(v?'solid ':'')+(d===today()?'current':''))
  }).join('')+'</div>'
- return card('<div class=row><strong>'+esc(h.title)+'</strong>'+btn('管理',()=>configure(h))+'</div>','<small>今天 '+esc(v)+goal+'</small>'+dots+(w?'':'<div class=row>'+btn(v?'查看今天':'快速打卡',()=>quick(h),'active')+btn('详细记录',()=>detail(h,today()))+'</div>'),'life')
- }).join('')+btn('＋ 新增习惯',()=>configure())+hs.filter(x=>x.hidden).map(h=>btn('已隐藏 · '+esc(h.title),()=>configure(h))).join('')+
- (hs.some(x=>x.id==='water')?'':btn('恢复饮水',()=>save(db.rows.filter(x=>x.id!=='cfg:water'))))
+ if(!weekly)return '<div class=rail>'+btn(esc(h.title),()=>configure(h))+'<small>'+esc(v)+goal+'</small>'+btn('记录',()=>detail(h,today()))+'</div>'+dots
+ return '<div class=strip style="--tone:'+h.color+'">'+btn(esc(h.title),()=>detail(h,today()),'habitName')+dates.map(d=>d>today()?'<i></i>':btn('<i aria-label="'+d+' '+esc(value(d)||'未记录')+'"></i>',()=>detail(h,d),value(d)?'hit':'')).join('')+btn(esc(v||'＋'),()=>w?drinkDay(today()):quick(h),'mark')+'</div>'
+ }).join('')+'<div class=rail>'+btn('健康记录',()=>go('健康'))+(visible.length>count?btn('‹ 上一组',()=>change(-1))+btn('下一组 ›',()=>change(1)):'')+btn('＋ 习惯',()=>configure())+'</div></div>'
 }
 function widgetPrefs(){
  let list=models(db.rows).filter(x=>!x.hidden),picked=chosen(db.rows)
@@ -424,20 +433,23 @@ function pulse(){
 
 const cents=v=>/^\d+(\.\d{1,2})?$/.test(v)?Math.round(+v*100):0
 function ad(x={}){
- modal('广告合作',[['title','品牌名称',x.title],['content','合作内容',x.content],['amount','合作金额（元）',x.fee/100||''],['delivery','交付日期',x.delivery,'date'],['expected','预计回款日期',x.expected,'date'],['paid','实际到账日期',x.paid,'date'],['received','累计实际到账金额（元）',x.received/100||''],['stage','合作状态',x.stage,['洽谈','执行中','已交付','已结束','取消']],['kind','关联类型',x.kind,['交付','拍摄']],['schedule','交付任务',x.schedule,['不关联','关联日程']],['notes','备注',x.notes,'area']],f=>{
- let fee=cents(f.amount),received=cents(f.received),id=x.id||crypto.randomUUID()
- if(!str(f.title)||!str(f.content)||!Number.isSafeInteger(fee)||!fee||received>fee||!!f.paid!==!!received||f.received&&!received||f.paid>today()||f.schedule==='关联日程'&&!f.delivery)throw Error('检查品牌、内容、金额、交付日期。实际到账日期和正数金额须一起填，不能晚于今天。')
- let old=db.rows.find(r=>r.adId===id),rows=db.rows.filter(r=>r.id!==id&&r.adId!==id)
- if(db.rows.some(r=>r.id!==id&&((r.type==='合作'&&r.title===f.title&&r.content===f.content&&r.delivery===f.delivery)||(received&&r.type==='收入'&&r.category==='广告收入'&&r.date===f.paid&&r.cents===received))))throw Error('存在相同合作或同日同额广告收入，请核对明细')
- rows.push({...f,id,type:'合作',date:f.paid||x.date||day,fee,received})
- if(old?.done||f.schedule==='关联日程'&&f.stage!=='取消')rows.push({id:'delivery-'+id,adId:id,type:'任务',priority:'P0',minutes:30,module:'自媒体',done:false,date:f.delivery,...old,...(!old?.done&&old?.deadline!==f.delivery?{date:f.delivery}:{}),deadline:f.delivery,title:f.kind+' · '+f.title+' · '+f.content})
- save(rows)
+ modal('广告合作',[['title','品牌名称',x.title],['amount','合作金额（元）',x.fee/100||'']],f=>{
+ const fee=cents(f.amount.trim()),title=f.title.trim()
+ if(!title||!Number.isSafeInteger(fee)||!fee||fee<(x.received||0)||x.received&&x.received===x.fee&&fee!==x.fee)throw Error('请检查品牌和金额，已到账金额不可改动')
+ if(db.rows.some(y=>y.type==='合作'&&y.id!==x.id&&y.title===title&&y.fee===fee&&y.date===(x.date||today()))&&!confirm('同日已有同品牌同金额合作，确定是另一笔吗？'))return
+ put({...x,title,fee,amount:f.amount,id:x.id||crypto.randomUUID(),type:'合作',date:x.date||today(),received:x.received||0,stage:x.stage||'执行中'})
  },x.id?btn('删除合作',()=>{if(confirm('同时移除该笔收入和未完成交付任务？')){save(db.rows.filter(r=>r.id!==x.id&&(r.adId!==x.id||r.done)));dialog.close()}}):'')
+ form.elements.amount.inputMode='decimal'
+}
+function receive(id){
+ const x=db.rows.find(r=>r.id===id&&r.type==='合作')
+ if(!x||x.received>=x.fee||x.stage==='取消')return
+ if(db.rows.some(y=>y.type==='收入'&&y.category==='广告收入'&&y.date===today()&&y.cents===x.fee))return alert('已有同日同额广告收入，请先核对明细')
+ if(confirm('确认 '+x.title+' 已到账 ¥'+((x.fee-x.received)/100).toFixed(2)+'？'))put({...x,...(x.received?{priorPaid:x.paid,priorAmount:x.received}:{}),stage:'已结束',paid:today(),received:x.fee})
 }
 function ledger(rows,month){
- const ads=rows.filter(x=>x.type==='合作')
- const due=ads.filter(x=>!['洽谈','取消'].includes(x.stage)&&x.fee>x.received)
- return card('广告合作',btn('＋ 新增合作',()=>ad(),'active')+'<p>待回款 ¥'+(due.reduce((v,x)=>v+x.fee-x.received,0)/100).toFixed(2)+'</p><small>填写实际到账即计入广告收入，无需另记账。</small>'+ads.map(x=>'<div>'+btn(esc(x.title)+' · '+esc(x.stage)+' · 已收 ¥'+x.received/100+' / '+x.fee/100+ (due.includes(x)?'　待收 ¥'+(x.fee-x.received)/100+' '+esc(x.expected):''),()=>ad(x))+'</div>').join(''))
+ const ads=rows.filter(x=>x.type==='合作'),due=ads.filter(x=>!['洽谈','取消'].includes(x.stage)&&x.fee>x.received)
+ return card('广告合作','<div class=rail><b>待到账 ¥'+(due.reduce((v,x)=>v+x.fee-x.received,0)/100).toFixed(2)+'</b>'+btn('＋ 新增合作',()=>ad(),'active')+'</div>'+ads.map(x=>'<div class="row item">'+btn(esc(x.title)+' · ¥'+(x.fee/100).toFixed(2),()=>ad(x),'grow')+(x.stage==='取消'?'已取消':x.received===x.fee?'<small>已到账</small>':btn('确认到账',()=>receive(x.id)))+'</div>').join(''))+'<a href="./expense.html" target="_blank" rel="noopener">设置 iPhone 快捷记支出 ↗</a>'
 }
 
 function classify(x){
@@ -498,7 +510,3 @@ addEventListener('online',()=>sync())
 addEventListener('storage',e=>{if(e.key==='sulisSession'||e.key===key)location.reload()})
 setInterval(()=>{if(!document.hidden&&!dialog.open)sync()},30000)
 if('serviceWorker'in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(reg=>{document.addEventListener('visibilitychange',()=>{if(!document.hidden)reg.update().catch(()=>{})})})
-
-
-
-
