@@ -195,7 +195,7 @@ async function sync(discard=false){
  if(!result.length)throw Error('版本冲突')
  persist({...db,rev,dirty:snap!==db})
  }
- conflict=false;label.textContent=db.dirty?'待同步':'已同步'
+ if(pendingPlan)setTimeout(previewPlan,100);conflict=false;label.textContent=db.dirty?'待同步':'已同步'
  }catch(e){label.textContent=conflict?'版本冲突 · 请备份':'同步失败 · 设置查看';$('#reason')?.replaceChildren(e.message)}
  finally{busy=false}
 }
@@ -205,7 +205,7 @@ function settings(){
  await request('/auth/v1/logout',{},'POST',session.access_token)
  localStorage.removeItem(key+'-before11');localStorage.removeItem(key);setSession(null)
  }):'<p>本机试用区与账号隔离。登录前请先导出，登录后导入。仅在个人设备保存数据。</p>'+btn('登录',()=>auth(false),'active')+btn('注册',()=>auth(true)))+
- card('数据管理 · V1.1',(localStorage.getItem(key+'-before11')?btn('导出首次修改前快照',()=>backup(JSON.parse(localStorage.getItem(key+'-before11')).rows)):'')+btn('导出备份',()=>backup())+btn('导入 / 恢复',imports)+btn('清空记录',()=>{if(prompt('会同步清空当前空间。请输入「清空」')==='清空')save([])}))
+ card('数据管理 · V1.1.1',(localStorage.getItem(key+'-before11')?btn('导出首次修改前快照',()=>backup(JSON.parse(localStorage.getItem(key+'-before11')).rows)):'')+btn('导出备份',()=>backup())+btn('导入 / 恢复',imports)+btn('清空记录',()=>{if(prompt('会同步清空当前空间。请输入「清空」')==='清空')save([])}))
 }
 document.onclick=async e=>{let b=e.target.closest('[data-i]');if(b)try{await actions[b.dataset.i]()}catch(err){alert(err.message)}}
 document.body.classList.toggle('dark',localStorage.mode?localStorage.mode==='dark':matchMedia('(prefers-color-scheme: dark)').matches)
@@ -343,7 +343,44 @@ function nativePlan(){
  modal('iPhone 锁屏提醒',[['plan','打开系统「提醒事项」新建提醒，在详情设置时间，重复选每天或自定每周。每个时刻建一条。',habits().filter(h=>!h.off).map(h=>h.title+' · '+(h.times||'待设置')+' · '+(h.days||'每天')).join('\n'),'area']],()=>{},btn('复制时间表',async()=>{await navigator.clipboard.writeText(form.elements.plan.value);alert('已复制，不会自动创建系统提醒')}))
 }
 
-load();render();sync()
+let pendingPlan=null
+if(location.hash.startsWith('#reminders=')){
+ const payload=location.hash.slice(11)
+ history.replaceState(null,'',location.pathname+location.search)
+ try{
+ const rows=JSON.parse(decodeURIComponent(payload))
+ if(!Array.isArray(rows)||!rows.length||rows.length>50)throw Error()
+ pendingPlan=rows.map(([id,title,times,off])=>{
+ if(!/^(base[0-4]|meal-noon|water-pm|meal-pm)$/.test(id)||typeof off!=='boolean'||!str(times)||!str(title)||title.length>40)throw Error()
+ return validate({id,title,times,off,type:'习惯',date:today(),days:daysOf})
+ })
+ }catch{alert('提醒链接格式有误，没有修改任何数据。')}
+}
+function previewPlan(){
+ if(!pendingPlan||!session||dialog.open||busy||db.dirty||conflict)return
+ const rows=pendingPlan
+ const ids=new Set(rows.map(r=>r.id))
+ if(ids.size!==rows.length||db.rows.some(x=>ids.has(x.id)&&x.type!=='习惯'))return alert('提醒编号冲突，请核对。')
+ const old=db.rows.filter(x=>ids.has(x.id))
+ dialog.showModal()
+ form.innerHTML='<h2>更新生活提醒</h2><small>每天 · 北京时间 · 将更新当前账号的同编号提醒</small>'+
+ rows.map(x=>'<div class="row item">'+esc(x.times)+'　'+esc(x.title)+'<small>'+(x.off?'关闭':'开启')+'</small></div>').join('')+
+ (old.length?'<p>将替换 '+old.map(x=>esc(x.title)+' '+esc(x.times)).join('、')+'</p>':'')+
+ '<button type=submit>确认并同步</button> <button type=button id=cancelPlan>取消</button>'
+ $('#cancelPlan').onclick=()=>{pendingPlan=null;dialog.close()}
+ dialog.oncancel=()=>{pendingPlan=null}
+ form.onsubmit=e=>{
+ e.preventDefault()
+ try{
+ if(busy||db.dirty||!session||localStorage.sulisSession!==JSON.stringify(session))throw Error('账号或同步状态改变，请重新打开')
+ const other=db.rows.filter(x=>!ids.has(x.id))
+ dialog.close();pendingPlan=null;page='习惯'
+ save([...other,...rows])
+ }catch(err){alert(err.message)}
+ }
+}
+load();if(pendingPlan&&!session){page='设置';alert('请先登录 Sulis OS，登录成功后会显示提醒预览。')}
+render();sync()
 $('#notice').onclick=()=>go('习惯')
 setInterval(pulse,15000)
 document.addEventListener('visibilitychange',pulse)
@@ -351,4 +388,5 @@ pulse()
 addEventListener('online',()=>sync())
 addEventListener('storage',e=>{if(e.key==='sulisSession'||e.key===key)location.reload()})
 setInterval(()=>{if(!document.hidden&&!dialog.open)sync()},30000)
-if('serviceWorker'in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js')
+if('serviceWorker'in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(reg=>{document.addEventListener('visibilitychange',()=>{if(!document.hidden)reg.update().catch(()=>{})})})
+
