@@ -1,6 +1,28 @@
-const key='sulis-v136-'+self.registration.scope
-const files=['./','index.html','app.js?v=136','app.js','sun.png','small.png','app.webmanifest'].map(x=>new URL(x,self.registration.scope).href)
-self.oninstall=e=>e.waitUntil(caches.open(key).then(c=>c.addAll(files.map(f=>new Request(f,{cache:"reload"})))))
-self.addEventListener('install',event=>event.waitUntil(self.skipWaiting()))
-self.onactivate=e=>e.waitUntil(caches.delete("sulis-v135-"+self.registration.scope))
-self.onfetch=e=>{if(e.request.mode==="navigate"&&e.request.url.startsWith(self.registration.scope)&&["","index.html"].includes(e.request.url.slice(self.registration.scope.length).split("?")[0]))return e.respondWith(fetch(e.request,{cache:"no-store"}).catch(()=>caches.match(files[1])));if(files.includes(e.request.url))e.respondWith(caches.open(key).then(async c=>await c.match(e.request)||fetch(e.request)))}
+const key='sulis-v137-'+self.registration.scope
+const files=['./','index.html','app.js?v=137','app.js','sun.png','small.png','app.webmanifest'].map(x=>new URL(x,self.registration.scope).href)
+self.oninstall=e=>e.waitUntil((async()=>{
+ const cache=await caches.open(key)
+ await cache.addAll(files.map(f=>new Request(f,{cache:'reload'})))
+ const html=await (await cache.match(files[1])).text()
+ if(!html.includes('app.js?v=137'))throw Error('Version mismatch')
+ await self.skipWaiting()
+})())
+self.onactivate=e=>e.waitUntil((async()=>{
+ await caches.delete('sulis-v136-'+self.registration.scope)
+ await self.clients.claim()
+})())
+self.onfetch=e=>{
+ const r=e.request
+ if(r.method!=='GET')return
+ const u=new URL(r.url)
+ const home=r.mode==='navigate'&&[files[0],files[1]].includes(u.origin+u.pathname)
+ if(!home&&!files.includes(r.url))return
+ e.respondWith((async()=>{
+ const cache=await caches.open(key)
+ const hit=await cache.match(home?files[1]:r)
+ if(home&&u.searchParams.has('release')&&u.searchParams.get('release')!=='137'){
+ try{const newer=await fetch(r,{cache:'no-store',signal:AbortSignal.timeout(4000)});if(newer.ok)return newer}catch{}
+ }
+ return hit||fetch(r)
+ })().catch(()=>fetch(r)))
+}

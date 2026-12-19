@@ -206,7 +206,7 @@ function auth(signup){
 }
 let conflict=false
 async function sync(discard=false){
- if(!session||busy||dialog.open&&!db.dirty)return
+ if(!session||busy||dialog.open&&!db.dirty&&!discard)return
  busy=true
  const label=$('#status')
  try{
@@ -217,8 +217,13 @@ async function sync(discard=false){
  localStorage.sulisSession=JSON.stringify(session)
  }
  const api=(suffix='',body,method)=>request('/rest/v1/sulis_v1'+suffix,body,method,session.access_token)
- let snap=db, [remote]=await api()
- if(snap!==db)return
+ let snap=db
+ if(!discard&&!snap.dirty){
+ const [info]=await api('?select=revision')
+ if(snap!==db||dialog.open||info?.revision===snap.rev||!info)return
+ }
+ const [remote]=await api()
+ if(snap!==db||dialog.open&&!db.dirty&&!discard)return
  if(discard||!db.dirty){
  if(discard||remote?.revision&&remote.revision!==db.rev){
  snapshot(db)
@@ -245,7 +250,7 @@ async function sync(discard=false){
  }
  conflict=false;label.textContent=db.dirty?'待同步':'已同步'
  }catch(e){label.textContent=conflict?'版本冲突 · 请备份':'同步失败 · 设置查看';$('#reason')?.replaceChildren(e.message)}
- finally{busy=false;if(db.dirty&&!conflict&&label.textContent==='待同步')setTimeout(()=>sync(),500)}
+ finally{busy=false;if(pendingStorage)setTimeout(resume,0);if(db.dirty&&!conflict&&label.textContent==='待同步')setTimeout(()=>sync(),500)}
 }
 function settings(){
  return widgetHelp()+card('账户与同步',session?'<p>每 30 秒同步。冲突时先导出本机备份，再取回云端并手动核对。</p><p id=reason></p>'+btn('立即同步',()=>sync())+btn('取回云端',()=>{if(confirm('放弃本机未同步修改？'))sync(true)})+btn('退出并清除账户缓存',async()=>{
@@ -253,7 +258,7 @@ function settings(){
  await request('/auth/v1/logout',{},'POST',session.access_token)
  localStorage.removeItem(key+'-before11');localStorage.removeItem(key+'-before12');localStorage.removeItem(key);setSession(null)
  }):'<p>本机试用区与账号隔离。登录前请先导出，登录后导入。仅在个人设备保存数据。</p>'+btn('登录',()=>auth(false),'active')+btn('注册',()=>auth(true)))+
- card('数据管理 · V1.3.6',(localStorage.getItem(key+'-before12')?btn('导出首次修改前快照',()=>backup(JSON.parse(localStorage.getItem(key+'-before12')).rows)):'')+btn('导出备份',()=>backup())+btn('导入 / 恢复',imports)+btn('清空记录',()=>{if(prompt('会同步清空当前空间。请输入「清空」')==='清空')save([])}))
+ card('数据管理 · V1.3.7',(localStorage.getItem(key+'-before12')?btn('导出首次修改前快照',()=>backup(JSON.parse(localStorage.getItem(key+'-before12')).rows)):'')+btn('导出备份',()=>backup())+btn('导入 / 恢复',imports)+btn('清空记录',()=>{if(prompt('会同步清空当前空间。请输入「清空」')==='清空')save([])}))
 }
 document.onclick=async e=>{let b=e.target.closest('[data-i]');if(b)try{await actions[b.dataset.i]()}catch(err){alert(err.message)}}
 document.body.classList.toggle('dark',localStorage.mode?localStorage.mode==='dark':matchMedia('(prefers-color-scheme: dark)').matches)
@@ -576,11 +581,13 @@ function dietForm(h,date=today()){
  if(recent.length)field.parentElement.insertAdjacentHTML('afterend','<details class=recentMeals><summary>最近吃过</summary>'+recent.map(n=>btn(esc(n),()=>{field.value+=(field.value?'，':'')+n;field.oninput()})).join('')+'</details>')
  }
  if(x)return manual()
- modal(meal+' · '+shortDay(date),[],()=>{},'<div class=mealChoices>'+btn('豆包 · 拍照 / 相册 / 文字',()=>{
- if(!session)return alert('请先在 Sulis 和 Scriptable 登录同一账号')
+ const script=localStorage.getItem('sulisMealName')==='SulisMeal'?'SulisMeal':'sulis Meals'
+ const launch='scriptable:///run/'+encodeURIComponent(script)+'?slot='+mealSlots.indexOf(meal)+'&date='+date
+ modal(meal+' · '+shortDay(date),[],()=>{},'<div class=mealChoices><a class="active mealLaunch" href="'+launch+'">豆包 · 拍照 / 相册 / 文字</a>'+btn('手动记录',manual)+btn('返回全天',back)+'</div><small>豆包分析会把所选照片或文字发给火山方舟。<br>当前脚本 · '+script+' <a href="./meal.html?v=137" target="_blank" rel="noopener">安装说明 ↗</a></small>'+btn('切换为 '+(script==='SulisMeal'?'sulis Meals':'SulisMeal'),()=>{localStorage.setItem('sulisMealName',script==='SulisMeal'?'sulis Meals':'SulisMeal');select(meal)}))
+ form.querySelector('.mealLaunch').onclick=e=>{
+ if(!session){e.preventDefault();alert('请先在 Sulis 和 Scriptable 登录同一账号');return}
  dialog.close()
- location.href='scriptable:///run?scriptName=SulisMeal&slot='+mealSlots.indexOf(meal)+'&date='+date
- },'active')+btn('手动记录',manual)+btn('返回全天',back)+'</div><small>豆包分析会把所选照片或文字发给火山方舟。请先安装 <a href="./meal.html?v=136" target="_blank" rel="noopener">SulisMeal 脚本 ↗</a></small>')
+ }
  }
  const tip=rows.slice().reverse().find(r=>str(r.tip))?.tip
  const groups=mealSlots.concat(rows.some(x=>!mealSlots.includes(x.meal))?['未分餐次']:[])
@@ -751,9 +758,24 @@ function journal(start,week){
 }
 load();try{snapshot(db)}catch{alert('浏览器空间不足，请先导出数据备份。')}render();sync()
 setInterval(pulse,15000)
-document.addEventListener('visibilitychange',()=>{pulse();if(!document.hidden)sync()})
+let pendingStorage=false
+function resume(){
+ if(document.hidden||dialog.open)return
+ if(pendingStorage){
+ if(busy)return
+ pendingStorage=false
+ session=JSON.parse(localStorage.sulisSession||'null')
+ load();render()
+ }
+ pulse()
+ if(!$('main').childElementCount)render()
+ sync()
+}
+dialog.addEventListener('close',()=>{if(!dialog.open){form.innerHTML='';form.onsubmit=null;if(pendingStorage)resume()}})
+document.addEventListener('visibilitychange',resume)
+addEventListener('pageshow',e=>{if(e.persisted)resume()})
 pulse()
 addEventListener('online',()=>sync())
-addEventListener('storage',e=>{if(e.key==='sulisSession'||e.key===key)location.reload()})
+addEventListener('storage',e=>{if(e.key==='sulisSession'||e.key===key){pendingStorage=true;resume()}})
 setInterval(()=>{if(!document.hidden&&!dialog.open)sync()},30000)
-if('serviceWorker'in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(reg=>{document.addEventListener('visibilitychange',()=>{if(!document.hidden)reg.update().catch(()=>{})})})
+if('serviceWorker'in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(()=>{})
