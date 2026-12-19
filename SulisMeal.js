@@ -1,4 +1,4 @@
-// SulisMeal · 1.3.8
+// SulisMeal · 1.3.9
 const host='https://kenjutratwrpbuhnlnwu.supabase.co', apikey='sb_publishable_0K_DcFY45MroW__AhioNXw_UQ4PFOZL'
 
 const localDay=()=>new Date(Date.now()+28800000).toISOString().slice(0,10)
@@ -101,9 +101,27 @@ async function meal(){
  const req=new Request('https://ark.cn-beijing.volces.com/api/v3/chat/completions')
  req.timeoutInterval=60;req.method='POST';req.headers={'Content-Type':'application/json',Authorization:'Bearer '+Keychain.get(secret)}
  req.body=JSON.stringify({model:'doubao-seed-2-2-turbo-261215',messages:[{role:'user',content}]})
- let v
- try{const res=await req.loadJSON();v=JSON.parse(res.choices[0].message.content.trim().replace(/^```(?:json)?\s*|\s*```$/gi,''))}
- catch{throw Error('豆包未返回可用结果，未记录。请检查网络、密钥权限或额度。状态 '+(req.response?.statusCode||'未知'))}
+ const start=Date.now()
+ let res,v
+ try{res=await req.loadJSON()}
+ catch(e){
+ const status=req.response?.statusCode
+ if(!status){
+ const timeout=Date.now()-start>58000||/timeout|timed out|超时/i.test(String(e))
+ throw Error(timeout?'豆包请求超时，未记录。换稳定网络后重试。':'未收到豆包的有效响应，未记录。请切换 Wi-Fi 或蜂窝网络后重试。')
+ }
+ if(status<400)throw Error('豆包响应无法解析，未记录。请稍后重试。')
+ }
+ const status=req.response?.statusCode
+ if(status>=400||res?.error){
+ const code=String(res?.error?.code||'').replace(/[^a-zA-Z0-9_.-]/g,'').slice(0,60)
+ const hint=status===401?'请检查 API Key':status===403?'请检查模型权限':status===429?'请检查限流或免费额度':status>=500?'服务暂不可用，请稍后重试':'请检查请求或模型设置'
+ throw Error('未记录 · '+(status||'')+' '+code+' '+hint)
+ }
+ const output=res?.choices?.[0]?.message?.content
+ const json=typeof output==='string'&&output.match(/\{[\s\S]*\}/)
+ if(!json)throw Error('豆包未返回营养数据，未记录。请补充菜名。')
+ try{v=JSON.parse(json[0])}catch{throw Error('营养数据格式不完整，未记录。请重试。')}
  const nutrients=['fiber','protein','fat','carbs','kcal'].map(k=>v?.[k])
  if(typeof v?.food!=='string'||!v.food.trim()||!nutrients.every(n=>Number.isFinite(n)&&n>=0&&n<20000))throw Error('无法可靠估算，请补充菜名或份量后再试')
  const tip=typeof v.tip==='string'?v.tip.slice(0,150):''

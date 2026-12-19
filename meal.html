@@ -1,11 +1,11 @@
 <!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>饮食记录 · Sulis</title>
 <style>body{max-width:480px;margin:6vh auto;padding:22px;background:#faf6ef;color:#423830;font:16px/1.8 system-ui}button{display:block;background:#80573a;color:white;border:0;padding:14px 18px;border-radius:16px;width:100%;font-size:16px}textarea{width:100%;height:160px}small{letter-spacing:2px}li{padding:5px}a{color:inherit}</style>
 <small>SULIS · MEALS</small><h1>豆包饮食记录</h1><button disabled>正在加载</button><textarea hidden readonly></textarea>
-<h2>拍完回桌面</h2><ol><li>复制新版脚本。在 Scriptable 点 <b>sulis Meals</b> 右上角的 …，全选替换代码并保存，保留原名和现有钥匙串。首次安装请先运行生活足迹脚本登录，再运行此脚本设置密钥。</li><li>新建快捷指令，名称必须为 <b>SulisHome</b>。保留原来的记账指令。</li><li>第一步添加「前往主屏幕」。</li><li>第二步添加 Scriptable 的 Run Script，选 <b>sulis Meals</b>。展开，Input Type 选 Text，只添加一项，长按选择变量「快捷指令输入」。不要填普通文字。关闭「运行时打开」「运行时显示」。</li><li>第三步选「显示通知」，内容选上一步的 Script Result。不要用「显示结果」。首次使用按系统提示允许操作。</li><li>回到 Sulis 选择餐次 → 豆包 → 快拍 · 回桌面自动记录。第一次使用可能需要授权。普通拍照仍会请你确认。</li></ol><p>快拍会把食物图发往豆包并自动同步估算，误识别可在 Sulis 删除。临时照片留在本机缓存，写入待同步记录后删除。若后台中断，直接运行原脚本重试或丢弃。超过一天的未完成照片在下次运行时清理。请先检查是否已入账。</p><p>照片不会写入 Sulis 账本。营养数据按照片和描述估算。请保持安心体验模式开启。</p><a href="SulisMeal.js?v=138">查看脚本源文件</a>
+<h2>拍完回桌面</h2><ol><li>复制新版脚本。在 Scriptable 点 <b>sulis Meals</b> 右上角的 …，全选替换代码并保存，保留原名和现有钥匙串。首次安装请先运行生活足迹脚本登录，再运行此脚本设置密钥。</li><li>新建快捷指令，名称必须为 <b>SulisHome</b>。保留原来的记账指令。</li><li>第一步添加「前往主屏幕」。</li><li>第二步添加 Scriptable 的 Run Script，选 <b>sulis Meals</b>。展开，Input Type 选 Text，只添加一项，长按选择变量「快捷指令输入」。不要填普通文字。关闭「运行时打开」「运行时显示」。</li><li>第三步选「显示通知」，内容选上一步的 Script Result。不要用「显示结果」。首次使用按系统提示允许操作。</li><li>回到 Sulis 选择餐次 → 豆包 → 快拍 · 回桌面自动记录。第一次使用可能需要授权。普通拍照仍会请你确认。</li></ol><p>快拍会把食物图发往豆包并自动同步估算，误识别可在 Sulis 删除。临时照片留在本机缓存，写入待同步记录后删除。若后台中断，直接运行原脚本重试或丢弃。超过一天的未完成照片在下次运行时清理。请先检查是否已入账。</p><p>照片不会写入 Sulis 账本。营养数据按照片和描述估算。请保持安心体验模式开启。</p><a href="SulisMeal.js?v=139">查看脚本源文件</a>
 <script>
 const b=document.querySelector('button'),box=document.querySelector('textarea')
-fetch('SulisMeal.js?v=138',{cache:'no-store'}).then(r=>r.text()).then(s=>{
- if(!s.includes('SulisMeal · 1.3.8'))throw Error()
+fetch('SulisMeal.js?v=139',{cache:'no-store'}).then(r=>r.text()).then(s=>{
+ if(!s.includes('SulisMeal · 1.3.9'))throw Error()
  b.disabled=false;b.textContent='复制饮食脚本'
  b.onclick=async()=>{try{await navigator.clipboard.writeText(s);b.textContent='已复制，请粘贴至 sulis Meals'}catch{box.hidden=false;box.value=s;box.select();b.textContent='请长按下方内容全选并复制'}}
 }).catch(()=>b.textContent='请刷新或打开下方源文件')
