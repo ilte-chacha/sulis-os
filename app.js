@@ -230,7 +230,7 @@ function settings(){
  await request('/auth/v1/logout',{},'POST',session.access_token)
  localStorage.removeItem(key+'-before11');localStorage.removeItem(key+'-before12');localStorage.removeItem(key);setSession(null)
  }):'<p>本机试用区与账号隔离。登录前请先导出，登录后导入。仅在个人设备保存数据。</p>'+btn('登录',()=>auth(false),'active')+btn('注册',()=>auth(true)))+
- card('数据管理 · V1.3.0',(localStorage.getItem(key+'-before12')?btn('导出首次修改前快照',()=>backup(JSON.parse(localStorage.getItem(key+'-before12')).rows)):'')+btn('导出备份',()=>backup())+btn('导入 / 恢复',imports)+btn('清空记录',()=>{if(prompt('会同步清空当前空间。请输入「清空」')==='清空')save([])}))
+ card('数据管理 · V1.3.1',(localStorage.getItem(key+'-before12')?btn('导出首次修改前快照',()=>backup(JSON.parse(localStorage.getItem(key+'-before12')).rows)):'')+btn('导出备份',()=>backup())+btn('导入 / 恢复',imports)+btn('清空记录',()=>{if(prompt('会同步清空当前空间。请输入「清空」')==='清空')save([])}))
 }
 document.onclick=async e=>{let b=e.target.closest('[data-i]');if(b)try{await actions[b.dataset.i]()}catch(err){alert(err.message)}}
 document.body.classList.toggle('dark',localStorage.mode?localStorage.mode==='dark':matchMedia('(prefers-color-scheme: dark)').matches)
@@ -469,20 +469,20 @@ const habitArt={
 function life(){
  const hs=models(db.rows),visible=hs.filter(h=>!h.hidden)
  const manage=()=>modal('管理习惯',[],()=>{},hs.map(h=>btn((h.hidden?'已隐藏 · ':'')+esc(h.title),()=>{dialog.close();configure(h)})).join('')+btn('＋ 新增习惯',()=>{dialog.close();configure()})+(hs.some(x=>x.id==='water')?'':btn('恢复饮水',()=>{dialog.close();save(db.rows.filter(x=>x.id!=='cfg:water'))})))
- const tile=(id,title,body,action,extra='')=>'<section class="dailyTile '+id+'"><div class=tileHead><b>'+esc(title)+'</b>'+extra+'</div>'+body+action+'</section>'
+ const tile=(id,title,body,action,extra='')=>'<section class="dailyTile '+id+'">'+art(id)+'<div class=tileHead><b>'+esc(title)+'</b>'+extra+'</div>'+body+action+'</section>'
  const art=id=>'<svg aria-hidden="true" viewBox="0 0 32 32"><path d="'+habitArt[id]+'"/></svg>'
  const singles=visible.filter(simpleHabit),others=visible.filter(h=>!simpleHabit(h)&&h.id!=='water')
  const check=(h,id)=>{
  const v=values(db.rows,h)(today())
- return tile(id,h.title,btn(art(id)+'<span>'+(v?(v==='✓'?'✓ 已打卡':esc(v)):(id==='sleep'?'早睡打卡':h.mode==='打卡'||simpleHabit(h)?'打卡':'记录'))+'</span>',()=>detail(h,today()),'tapTile'+(v?' checked':'')),'',id==='other'?btn('···',more):id==='words'?btn(h.goal?'目标 '+h.goal+' 词':'设置目标',()=>wordGoal(h)):'')
+ return tile(id,h.title,btn('<span>'+(v?(v==='✓'?'✓ 已打卡':esc(v)):(id==='sleep'?'早睡打卡':h.mode==='打卡'||simpleHabit(h)?'打卡':'记录'))+'</span>',()=>detail(h,today()),'tapTile'+(v?' checked':'')),'',id==='other'?btn('···',more):id==='words'?btn(h.goal?'目标 '+h.goal+' 词':'设置目标',()=>wordGoal(h)):'')
  }
  const more=()=>modal('自定义习惯',[],()=>{},others.map(h=>btn(esc(h.title)+' '+esc(values(db.rows,h)(today())),()=>{dialog.close();detail(h,today())})).join('')+btn('＋ 新增习惯',()=>{dialog.close();configure()}))
  const waterCard=waterPanel(visible.find(h=>h.id==='water'))
  const recent=periods()[0],active=recent&&!recent.end,p=forecast(recent)
  const summary=active?'第 '+duration(recent.date,today())+' 天':p?'下次预计 '+shortDay(p.next):recent?'上次 '+duration(recent.date,recent.end)+' 天':'暂无记录'
- const cycle=tile('cycle','经期',btn(art('cycle')+'<span>'+summary+'</span>',()=>cycleCalendar(),'tapTile'),btn(active?'结束经期':'开始经期',()=>periodForm(active?recent:{},active),'amount'),btn('经期日历',()=>cycleCalendar()))
- const custom=others.length?check(others[0],'other'):tile('other','习惯',btn(art('other')+'<span>＋ 新增习惯</span>',()=>configure(),'tapTile'),'')
- return '<div class=dailyHome><div class=rail><h1>今日习惯</h1><small>'+today().slice(5).replace('-',' / ')+'</small>'+btn('管理',manage)+'</div><div class=dailyGrid>'+waterCard+singles.map(h=>check(h,h.id)).join('')+custom+cycle+'</div><div class=rail>'+btn('健康记录',()=>go('健康'))+'</div></div>'
+ const cycle=tile('cycle','经期',btn('<span>'+summary+'</span>',()=>cycleCalendar(),'tapTile'),btn(active?'结束经期':'开始经期',()=>periodForm(active?recent:{},active),'amount'),btn('经期日历',()=>cycleCalendar()))
+ const custom=others.length?check(others[0],'other'):tile('other','习惯',btn('<span>＋ 新增习惯</span>',()=>configure(),'tapTile'),'')
+ return '<div class=dailyHome><div class=rail><h1>今日习惯</h1><small>'+today().slice(5).replace('-',' / ')+'</small>'+btn('管理',manage)+'</div><div class=dailyGrid>'+waterCard+singles.map(h=>check(h,h.id)).join('')+cycle+custom+'</div><div class=rail>'+btn('健康记录',()=>go('健康'))+'</div></div>'
 }
 function widgetPrefs(){
  let list=models(db.rows).filter(x=>!x.hidden),picked=chosen(db.rows)
