@@ -90,6 +90,7 @@ const templates={作品集:'背景\n用户痛点\n解决方案\n功能设计\n�
 function edit(type,x={}) {
  if(type==='预算')return
  if(period(x))return periodForm(x)
+ if(type==='足迹'&&x.hid==='diet')return dietForm({title:'饮食'},x.date)
  if(type==='档案'){day=x.date;go('每周复盘');return}
  if(type==='合作'||x.adIncome)return ad(db.rows.find(r=>r.id===x.id))
  if(['习惯','打卡','足迹','饮水','撤销饮水','组件设置','足迹设置','稍后'].includes(type))return go('习惯')
@@ -230,7 +231,7 @@ function settings(){
  await request('/auth/v1/logout',{},'POST',session.access_token)
  localStorage.removeItem(key+'-before11');localStorage.removeItem(key+'-before12');localStorage.removeItem(key);setSession(null)
  }):'<p>本机试用区与账号隔离。登录前请先导出，登录后导入。仅在个人设备保存数据。</p>'+btn('登录',()=>auth(false),'active')+btn('注册',()=>auth(true)))+
- card('数据管理 · V1.3.1',(localStorage.getItem(key+'-before12')?btn('导出首次修改前快照',()=>backup(JSON.parse(localStorage.getItem(key+'-before12')).rows)):'')+btn('导出备份',()=>backup())+btn('导入 / 恢复',imports)+btn('清空记录',()=>{if(prompt('会同步清空当前空间。请输入「清空」')==='清空')save([])}))
+ card('数据管理 · V1.3.2',(localStorage.getItem(key+'-before12')?btn('导出首次修改前快照',()=>backup(JSON.parse(localStorage.getItem(key+'-before12')).rows)):'')+btn('导出备份',()=>backup())+btn('导入 / 恢复',imports)+btn('清空记录',()=>{if(prompt('会同步清空当前空间。请输入「清空」')==='清空')save([])}))
 }
 document.onclick=async e=>{let b=e.target.closest('[data-i]');if(b)try{await actions[b.dataset.i]()}catch(err){alert(err.message)}}
 document.body.classList.toggle('dark',localStorage.mode?localStorage.mode==='dark':matchMedia('(prefers-color-scheme: dark)').matches)
@@ -264,16 +265,17 @@ const plusDay=(d,n)=>new Date(Date.parse(d)+86400000*n).toISOString().slice(0,10
 const weekIndex=d=>(new Date(d).getUTCDay()+6)%7
 const bases=[
  ['words','不背单词','#b7a0e1','数值','词'],
- ['sport','运动','#91b498','数值','min'],
+ ['diet','饮食','#91b498','打卡',''],
  ['meals','规律饮食','#ed998f','打卡','餐'],
  ['water','饮水','#75bfe6','数值','ml'],
  ['sleep','睡眠','#e5b651','数值','h']]
-const aliases=[['不背单词'],['运动','轻量运动'],['规律饮食','三餐','吃早餐','吃午餐','吃晚餐'],['饮水','喝水','起床喝水','下午喝水'],['睡眠','准备睡觉']]
-const simpleHabit=h=>['words','sport','sleep'].includes(h.id)
+const aliases=[['不背单词'],[],['规律饮食','三餐','吃早餐','吃午餐','吃晚餐'],['饮水','喝水','起床喝水','下午喝水'],['睡眠','准备睡觉']]
+const simpleHabit=h=>['words','diet','sleep'].includes(h.id)
 function models(rows){
  let items=bases.map(([id,title,color,mode,unit],order)=>({id,title,color,mode,unit,order,goal:id==='water'?2000:0,legacy:[]}))
  for(let h of rows.filter(r=>r.type==='习惯')){
-  let i=aliases.findIndex(names=>names.includes(h.title))
+  if(['运动','轻量运动'].includes(h.title))continue
+ let i=aliases.findIndex(names=>names.includes(h.title))
   if(i>=0)items[i].legacy.push(h.id)
   else items.push({id:'legacy-'+h.id,title:h.title,color:'#b09a81',mode:'打卡',unit:'',order:items.length,legacy:[h.id]})
  }
@@ -282,11 +284,11 @@ function models(rows){
   if(!h){h={id:x.id.slice(4),legacy:[]};items.push(h)}
   Object.assign(h,{title:x.title,color:x.color,mode:x.mode,unit:x.unit,goal:x.goal,order:x.order,hidden:x.hidden,removed:x.removed})
  }
- return items.filter(h=>!h.removed&&h.id!=='meals').sort((a,b)=>a.order-b.order).map((h,order)=>({...h,order}))
+ return items.filter(h=>!h.removed&&h.id!=='meals'&&h.id!=='sport').sort((a,b)=>a.order-b.order).map((h,order)=>({...h,order}))
 }
 function chosen(rows){
  let hs=models(rows).filter(x=>!x.hidden),ids=(rows.find(r=>r.id==='life-widget')||{}).ids||[]
- return [...new Set([...ids,...hs.map(h=>h.id)])].map(id=>hs.find(h=>h.id===id)).filter(Boolean).slice(0,5)
+ return [...new Set([...ids.map(id=>id==='sport'?'diet':id),...hs.map(h=>h.id)])].map(id=>hs.find(h=>h.id===id)).filter(Boolean).slice(0,5)
 }
 function water(rows,date){
  let voided=new Set(rows.filter(x=>x.type==='撤销饮水').map(x=>x.ref))
@@ -351,7 +353,7 @@ function detail(h,date){
  if(simpleHabit(h)||h.mode==='打卡'&&h.id!=='water'){
  if(date>today())return
  const id='dot:'+h.id+':'+date,old=db.rows.find(x=>x.id===id)
- return put({...old,type:'足迹',id,hid:h.id,title:h.title,date,value:old?.value||'✓',cleared:!!values(db.rows,h)(date)})
+ return put({...old,...(h.id==='sleep'?{time:clockCN()}:{}),type:'足迹',id,hid:h.id,title:h.title,date,value:old?.value||'✓',cleared:!!values(db.rows,h)(date)})
  }
  if(h.id==='water')return drinkDay(date)
  const id='dot:'+h.id+':'+date,old=db.rows.find(x=>x.id===id)||{}
@@ -461,10 +463,52 @@ function cycleCalendar(start=today().slice(0,7)+'-01'){
 const habitArt={
  water:'M6 3h20l-2 26H8z M7 14q5-3 9 0t9 0',
  words:'M16 8Q10 4 3 6v20q7-2 13 2 6-4 13-2V6q-7-2-13 2v20 M7 12l5 1 M7 17l5 1',
- sport:'M3 16h26 M7 8v16 M11 6v20 M21 6v20 M25 8v16 M3 12v8 M29 12v8',
+ diet:'M3 15h26Q27 28 16 28T3 15Z M10 11Q5 8 10 4 M17 11Q12 8 17 4 M24 11Q19 8 24 4',
  sleep:'M27 21A12 12 0 0 1 11 5a12.5 12.5 0 1 0 16 16 M23 3v9 M18.5 7.5h9',
  other:'M16 3Q17 15 29 16Q17 17 16 29Q15 17 3 16Q15 15 16 3Z M25 2v6 M22 5h6',
  cycle:'M16 2C14 8 6 15 6 20a10 10 0 0 0 20 0C26 15 18 8 16 2Z M11 20q0 4 4 5'
+}
+// USDA FoodData Central SR Legacy, per 100g: fibre, protein, fat, carbs, kcal, NDB.
+const foodTable=[["切达奶酪",0,22.87,33.31,3.37,403,1009],["全脂牛奶|牛奶",0,3.15,3.25,4.8,61,1077],["原味全脂酸奶|酸奶",0,3.47,3.25,4.66,61,1116],["生鸡蛋",0,12.56,9.51,0.72,143,1123],["水煮蛋|鸡蛋|煮鸡蛋",0,12.58,10.61,1.12,155,1129],["橄榄油",0,0,100,0,884,4053],["菜籽油",0,0,100,0,884,4582],["烤鸡胸肉|鸡胸肉|鸡胸",0,31.02,3.57,0,165,5064],["苹果",2.4,0.26,0.17,13.81,52,9003],["牛油果",6.7,2,14.66,8.53,160,9037],["香蕉",2.6,1.09,0.33,22.84,89,9040],["蓝莓",2.4,0.74,0.33,14.49,57,9050],["橙子",2.4,0.94,0.12,11.75,47,9200],["草莓",2,0.67,0.3,7.68,32,9316],["西瓜",0.4,0.61,0.15,7.55,30,9326],["水煮西兰花|西兰花",3.3,2.38,0.41,7.18,35,11091],["胡萝卜",2.8,0.93,0.24,9.58,41,11124],["熟甜玉米|玉米",2.4,3.41,1.5,20.98,96,11168],["黄瓜",0.5,0.65,0.11,3.63,15,11205],["白蘑菇",1,3.09,0.34,3.26,22,11260],["水煮土豆|土豆",1.8,1.71,0.1,20.01,86,11367],["菠菜",2.2,2.86,0.39,3.63,23,11457],["烤红薯|红薯",3.3,2.01,0.15,20.71,90,11508],["番茄|西红柿",1.2,0.88,0.2,3.89,18,11529],["杏仁",12.5,21.15,49.93,21.55,579,12061],["核桃",6.7,15.23,65.21,13.71,654,12155],["生三文鱼|三文鱼",0,19.84,6.34,0,142,15076],["熟虾|虾仁|虾",0,22.78,1.7,1.52,119,15151],["煮黑豆|黑豆",8.7,8.86,0.54,23.71,132,16015],["煮鹰嘴豆|鹰嘴豆",7.6,8.86,2.59,27.42,164,16057],["煮扁豆|扁豆",7.9,9.02,0.38,20.13,116,16070],["花生",8.5,25.8,49.24,16.13,567,16087],["嫩豆腐|豆腐",0.2,7.17,3.69,1.18,61,16127],["全麦面包",6,12.45,3.5,42.71,252,18075],["白糖",0,0,0,99.98,387,19335],["糙米饭",1.6,2.74,0.97,25.58,123,20037],["干燕麦|燕麦片|燕麦",10.6,16.89,6.9,66.27,389,20038],["白米饭|米饭",0.4,2.69,0.28,28.17,130,20045],["熟意面|意面",1.8,5.8,0.93,30.86,158,20121]]
+function estimateDiet(input){
+ const totals=[0,0,0,0,0],miss=[],items=[]
+ for(const part of input.replace(/(克|g|碗|个)\s+(?=[\u4e00-\u9fff])/gi,'$1，').split(/[，,、；;\n]+/).map(s=>s.trim()).filter(Boolean)){
+ const m=part.replace(/\s/g,'').match(/^([^0-9.]+)(\d+(?:\.\d+)?)(克|g|个|碗)$/i)
+ const row=m&&foodTable.find(x=>x[0].split('|').includes(m[1]))
+ const grams=row&&Number(m[2])*(m[3]==='个'?[1123,1129].includes(row[6])?50:0:m[3]==='碗'?[20037,20045].includes(row[6])?150:0:1)
+ if(!grams||grams>10000){miss.push(part);continue}
+ items.push(row[0].split('|')[0]+' '+Number(grams.toFixed(2))+'g')
+ totals.forEach((_,i)=>totals[i]+=row[i+1]*grams/100)
+ }
+ return {items,miss,totals}
+}
+function dietForm(h,date=today()){
+ const navigate=d=>{if(input.value!==(old?.notes||'')&&!confirm('放弃未保存的饮食修改并切换日期？'))return;dialog.close();dietForm(h,d)}
+ const id='dot:diet:'+date,old=db.rows.find(x=>x.id===id)
+ modal('饮食 · '+date,[['notes','今天吃了什么？按可食重量填写，逗号或换行分隔',old?.notes||'','area']],f=>{
+ if(!f.notes.trim())throw Error('请填写饮食记录')
+ put({type:'足迹',id,hid:'diet',date,title:h.title,value:'✓',notes:f.notes.trim()})
+ },'<div id="nutrition"></div><details><summary>支持的食物与份量</summary><small>鸡蛋按每个 50g，米饭按每碗 150g。其他食物请填克数。未注明的蔬果按生重，调味和烹调油需另记。</small><p>'+foodTable.map(x=>x[0].split('|')[0]).join('、')+'</p><a target="_blank" rel="noreferrer" href="https://fdc.nal.usda.gov/download-datasets/">USDA SR Legacy · 2018</a></details><div class=row>'+btn('‹ 前一天',()=>navigate(shift(date,-1)))+(date<today()?btn('后一天 ›',()=>navigate(shift(date,1))):'')+(old?btn('删除当天饮食',()=>{if(confirm('删除当天饮食？')){save(db.rows.filter(x=>x.id!==id));dialog.close()}}):'')+'</div>')
+ const input=form.elements.notes
+ input.placeholder='米饭1碗，鸡蛋2个，西兰花100克'
+ function preview(){
+ const {items,miss,totals:t}=estimateDiet(input.value)
+ const tips=[]
+ if(!miss.length&&items.length){
+ if(t[0]===0)tips.push('搭配西兰花、鹰嘴豆或全谷物增加膳食纤维')
+ if(!items.some(x=>/蛋|鸡胸|奶|虾|鱼|豆/.test(x)))tips.push('可搭配鸡蛋、豆腐或鱼作为蛋白质来源')
+ if(!items.some(x=>/油|核桃|杏仁|花生|三文鱼/.test(x)))tips.push('可以少量坚果补充不饱和脂肪')
+ }
+ $('#nutrition').innerHTML=(miss.length?'<p><b>未计入估算</b> '+esc(miss.join('、'))+'。请核对名称和克数，混合菜可拆成食材。</p>':'')+(items.length?'<small>'+items.join(' · ')+'</small><h3>已识别食物合计 · 约 '+Math.round(t[4])+' 千卡</h3><div class=nutri>'+['膳食纤维','蛋白质','脂肪','碳水'].map((s,i)=>'<div><small>'+s+'</small><br><b>'+t[i].toFixed(1)+' g</b></div>').join('')+'</div>'+(tips.length?'<p>下一餐可选 · '+tips.join('；')+'</p>':'')+'<small>按食材平均值粗估。搭配建议只参考已填食物，不代表全天缺乏或个人需求。</small>':'')
+ }
+ input.oninput=preview;preview()
+}
+function bedtime(h){
+ const id='dot:sleep:'+today(),old=db.rows.find(x=>x.id===id)
+ modal('放下手机',[['time','准备睡觉的时间（手动记录）',old?.time||clockCN(),'time']],f=>{
+ if(!f.time)throw Error('请选择时间')
+ put({...old,id,type:'足迹',hid:'sleep',title:h.title,date:today(),time:f.time,value:'✓',cleared:false})
+ })
 }
 function life(){
  const hs=models(db.rows),visible=hs.filter(h=>!h.hidden)
@@ -473,8 +517,13 @@ function life(){
  const art=id=>'<svg aria-hidden="true" viewBox="0 0 32 32"><path d="'+habitArt[id]+'"/></svg>'
  const singles=visible.filter(simpleHabit),others=visible.filter(h=>!simpleHabit(h)&&h.id!=='water')
  const check=(h,id)=>{
+ if(id==='diet'){
+ const item=db.rows.find(x=>x.id==='dot:diet:'+today())
+ const kcal=estimateDiet(item?.notes||'')
+ return tile('diet',h.title,btn('<span>'+(item?'查看 / 补记':'记录饮食')+'</span>',()=>dietForm(h),'tapTile'+(item?' checked':'')),'',btn(kcal.items.length?'约 '+Math.round(kcal.totals[4])+' 千卡':'饮食记录',()=>dietForm(h)))
+ }
  const v=values(db.rows,h)(today())
- return tile(id,h.title,btn('<span>'+(v?(v==='✓'?'✓ 已打卡':esc(v)):(id==='sleep'?'早睡打卡':h.mode==='打卡'||simpleHabit(h)?'打卡':'记录'))+'</span>',()=>detail(h,today()),'tapTile'+(v?' checked':'')),'',id==='other'?btn('···',more):id==='words'?btn(h.goal?'目标 '+h.goal+' 词':'设置目标',()=>wordGoal(h)):'')
+ return tile(id,h.title,btn('<span>'+(v?(v==='✓'?'✓ 已打卡':esc(v)):(id==='sleep'?'早睡打卡':h.mode==='打卡'||simpleHabit(h)?'打卡':'记录'))+'</span>',()=>detail(h,today()),'tapTile'+(v?' checked':'')),'',id==='sleep'?btn((v&&db.rows.find(x=>x.id==='dot:sleep:'+today())?.time)||'放下手机',()=>bedtime(h)):id==='other'?btn('···',more):id==='words'?btn(h.goal?'目标 '+h.goal+' 词':'设置目标',()=>wordGoal(h)):'')
  }
  const more=()=>modal('自定义习惯',[],()=>{},others.map(h=>btn(esc(h.title)+' '+esc(values(db.rows,h)(today())),()=>{dialog.close();detail(h,today())})).join('')+btn('＋ 新增习惯',()=>{dialog.close();configure()}))
  const waterCard=waterPanel(visible.find(h=>h.id==='water'))
@@ -494,7 +543,7 @@ function widgetPrefs(){
  })
 }
 function widgetHelp(){
- return card('iPhone 小组件','<p><a href="./life.html?v=clear4" target="_blank" rel="noopener">更新中号生活足迹脚本</a></p>'+btn('选择生活足迹展示项',widgetPrefs)+btn('复制 Scriptable 脚本',async()=>{let r=await fetch('./Sulis.js?v=123');if(!r.ok)throw Error('请联网后重试');let code=await r.text();if(!code.includes('Script.complete()'))throw Error('脚本不可用');try{await navigator.clipboard.writeText(code);alert('已复制，粘贴至 Scriptable 新脚本')}catch{modal('全选并复制',[['code','脚本',code,'area']],()=>{})}})+'<p>安装 Scriptable，复制 <a href="./Sulis.js?v=123" target="_blank" rel="noopener">组件脚本</a> 建立 Sulis 脚本并运行登录。小号选 Sulis，中号单独使用上方生活足迹脚本。</p><small>使用同一账号。点小号组件自动记录 200 ml，3 秒内防连点。中号仅展示。撤销在习惯页顶部。系统决定刷新时间。</small><details><summary>小号快速返回桌面（可选）</summary><p>在快捷指令中新建 SulisWater。第一步添加「前往主屏幕」，第二步添加 Scriptable 的 Run Script，选 Sulis，参数选「快捷指令输入」，关闭运行时显示和在 App 中运行（如有）。长按小号组件编辑，Parameter 填 fast。清空参数可恢复普通模式。</p></details><small>首次可能要求授权。</small>')
+ return card('iPhone 小组件','<p><a href="./life.html?v=clear6" target="_blank" rel="noopener">更新中号生活足迹脚本</a></p>'+btn('选择生活足迹展示项',widgetPrefs)+btn('复制 Scriptable 脚本',async()=>{let r=await fetch('./Sulis.js?v=123');if(!r.ok)throw Error('请联网后重试');let code=await r.text();if(!code.includes('Script.complete()'))throw Error('脚本不可用');try{await navigator.clipboard.writeText(code);alert('已复制，粘贴至 Scriptable 新脚本')}catch{modal('全选并复制',[['code','脚本',code,'area']],()=>{})}})+'<p>安装 Scriptable，复制 <a href="./Sulis.js?v=123" target="_blank" rel="noopener">组件脚本</a> 建立 Sulis 脚本并运行登录。小号选 Sulis，中号单独使用上方生活足迹脚本。</p><small>使用同一账号。点小号组件自动记录 200 ml，3 秒内防连点。中号仅展示。撤销在习惯页顶部。系统决定刷新时间。</small><details><summary>小号快速返回桌面（可选）</summary><p>在快捷指令中新建 SulisWater。第一步添加「前往主屏幕」，第二步添加 Scriptable 的 Run Script，选 Sulis，参数选「快捷指令输入」，关闭运行时显示和在 App 中运行（如有）。长按小号组件编辑，Parameter 填 fast。清空参数可恢复普通模式。</p></details><small>首次可能要求授权。</small>')
 }
 let lastDay=today()
 function pulse(){
