@@ -1,11 +1,11 @@
 <!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>生活足迹 · Sulis</title>
 <style>body{max-width:480px;margin:6vh auto;padding:22px;background:#faf6ef;color:#423830;font:16px/1.8 system-ui}button{display:block;background:#80573a;color:white;border:0;padding:14px 18px;border-radius:16px;width:100%;font-size:16px}textarea{width:100%;height:160px}small{letter-spacing:2px}li{padding:5px}a{color:inherit}</style>
-<small>SULIS · MY LIFE</small><h1>生活足迹 · 单色透明版 3</h1><button disabled>正在加载</button><textarea hidden readonly></textarea>
-<ol><li>在 Scriptable 打开中号脚本 sulis life，全选替换，粘贴、保存并运行。保留原来的饮水脚本。</li><li>长按桌面中号组件 → 编辑小组件 → Script 选 sulis life。保留原来的 Parameter 和壁纸设置。</li><li>支持透明背景时随系统显示。如不支持，请在脚本里选择空白主屏幕截图，自动匹配中间位置。小号组件无需修改。</li></ol><a href="SulisLife.js?v=clear3">查看脚本源文件</a>
+<small>SULIS · MY LIFE</small><h1>生活足迹 · 一键打卡版 4</h1><button disabled>正在加载</button><textarea hidden readonly></textarea>
+<ol><li>在 Scriptable 打开中号脚本 sulis life，全选替换，粘贴、保存并运行。保留原来的饮水脚本。</li><li>长按桌面中号组件 → 编辑小组件 → Script 选 sulis life。保留原来的 Parameter 和壁纸设置。</li><li>支持透明背景时随系统显示。如不支持，请在脚本里选择空白主屏幕截图，自动匹配中间位置。小号组件无需修改。</li></ol><p>自动更新由 iOS 调度。支持交互的版本可点 ↻ 刷新。参数 minimal 隐藏刷新键。</p><a href="SulisLife.js?v=clear4">查看脚本源文件</a>
 <script>
 const b=document.querySelector('button'),box=document.querySelector('textarea')
-fetch('SulisLife.js?v=clear3',{cache:'no-store'}).then(r=>r.text()).then(s=>{
- if(!s.includes('CLEAR 3'))throw Error()
+fetch('SulisLife.js?v=clear4',{cache:'no-store'}).then(r=>r.text()).then(s=>{
+ if(!s.includes('CLEAR 4'))throw Error()
  b.disabled=false;b.textContent='复制中号组件脚本'
  b.onclick=async()=>{try{await navigator.clipboard.writeText(s);b.textContent='已复制，只替换中号脚本'}catch{box.hidden=false;box.value=s;box.select();b.textContent='请长按下方内容全选并复制'}}
 }).catch(()=>b.textContent='请刷新或打开下方源文件')

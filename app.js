@@ -227,7 +227,7 @@ function settings(){
  await request('/auth/v1/logout',{},'POST',session.access_token)
  localStorage.removeItem(key+'-before11');localStorage.removeItem(key+'-before12');localStorage.removeItem(key);setSession(null)
  }):'<p>本机试用区与账号隔离。登录前请先导出，登录后导入。仅在个人设备保存数据。</p>'+btn('登录',()=>auth(false),'active')+btn('注册',()=>auth(true)))+
- card('数据管理 · V1.2.4',(localStorage.getItem(key+'-before12')?btn('导出首次修改前快照',()=>backup(JSON.parse(localStorage.getItem(key+'-before12')).rows)):'')+btn('导出备份',()=>backup())+btn('导入 / 恢复',imports)+btn('清空记录',()=>{if(prompt('会同步清空当前空间。请输入「清空」')==='清空')save([])}))
+ card('数据管理 · V1.2.5',(localStorage.getItem(key+'-before12')?btn('导出首次修改前快照',()=>backup(JSON.parse(localStorage.getItem(key+'-before12')).rows)):'')+btn('导出备份',()=>backup())+btn('导入 / 恢复',imports)+btn('清空记录',()=>{if(prompt('会同步清空当前空间。请输入「清空」')==='清空')save([])}))
 }
 document.onclick=async e=>{let b=e.target.closest('[data-i]');if(b)try{await actions[b.dataset.i]()}catch(err){alert(err.message)}}
 document.body.classList.toggle('dark',localStorage.mode?localStorage.mode==='dark':matchMedia('(prefers-color-scheme: dark)').matches)
@@ -266,6 +266,7 @@ const bases=[
  ['water','饮水','#75bfe6','数值','ml'],
  ['sleep','睡眠','#e5b651','数值','h']]
 const aliases=[['不背单词'],['运动','轻量运动'],['规律饮食','三餐','吃早餐','吃午餐','吃晚餐'],['饮水','喝水','起床喝水','下午喝水'],['睡眠','准备睡觉']]
+const simpleHabit=h=>['words','sport','sleep'].includes(h.id)
 function models(rows){
  let items=bases.map(([id,title,color,mode,unit],order)=>({id,title,color,mode,unit,order,goal:id==='water'?2000:0,legacy:[]}))
  for(let h of rows.filter(r=>r.type==='习惯')){
@@ -278,7 +279,7 @@ function models(rows){
   if(!h){h={id:x.id.slice(4),legacy:[]};items.push(h)}
   Object.assign(h,{title:x.title,color:x.color,mode:x.mode,unit:x.unit,goal:x.goal,order:x.order,hidden:x.hidden,removed:x.removed})
  }
- return items.filter(h=>!h.removed).sort((a,b)=>a.order-b.order)
+ return items.filter(h=>!h.removed&&h.id!=='meals').sort((a,b)=>a.order-b.order).map((h,order)=>({...h,order}))
 }
 function chosen(rows){
  let hs=models(rows).filter(x=>!x.hidden),ids=(rows.find(r=>r.id==='life-widget')||{}).ids||[]
@@ -308,6 +309,7 @@ function values(rows,h){
  return d=>{
  let v=map.get(d)
  if(v==null)return ''
+ if(simpleHabit(h))return '✓'
  if(h.id==='water'&&v!=='✓'){
  if(h.mode==='打卡')return '✓'
  if(h.mode==='文字'){const events=water(rows,d);return events.map(e=>e.notes||e.time).pop()||''}
@@ -328,9 +330,12 @@ function configure(h){
  h=h||{id:crypto.randomUUID(),color:'#ab91d0',mode:'打卡',order:all.length,unit:''}
  let w=h.id==='water'
  let fields=[['title','习惯名称',h.title],['color','颜色',h.color,'color'],['order','排列位置',h.order+1,'number']]
+ if(!simpleHabit(h)){
  fields.push(['mode','记录方式',h.mode,['打卡','数值','文字']],['unit',w?'饮水统一单位 ml':'单位',h.unit])
  fields.push(['goal',w?'每日目标（ml）':'目标（可选）',h.goal||''])
+ }
  modal('管理习惯',fields,f=>{
+ if(simpleHabit(h))f.goal=h.goal||0
  if(!str(f.title)||all.some(x=>x.id!==h.id&&x.title===f.title.trim())||!colorOK(f.color)||!Number.isInteger(+f.order)||+f.order<1||!isFinite(+f.goal)||+f.goal<0||w&&!(Number.isSafeInteger(+f.goal)&&+f.goal>0))throw Error('请检查名称、排序和目标')
  if(w&&f.unit!=='ml')throw Error('饮水记录统一使用 ml，其他习惯可自由修改单位')
  let items=all.filter(x=>x.id!==h.id)
@@ -340,6 +345,11 @@ function configure(h){
  },adding?'':btn(h.hidden?'显示':'隐藏',()=>{put(cfg({...h,hidden:!h.hidden}));dialog.close()})+btn('删除',()=>{if(confirm('从列表删除并保留原始记录？')){put(cfg({...h,removed:true}));dialog.close()}}))
 }
 function detail(h,date){
+ if(simpleHabit(h)){
+ if(date>today())return
+ const id='dot:'+h.id+':'+date,old=db.rows.find(x=>x.id===id)
+ return put({...old,type:'足迹',id,hid:h.id,title:h.title,date,value:old?.value||'✓',cleared:!!values(db.rows,h)(date)})
+ }
  if(h.id==='water')return drinkDay(date)
  const id='dot:'+h.id+':'+date,old=db.rows.find(x=>x.id===id)||{}
  const entry={type:'足迹',date,title:h.title,hid:h.id,id}
@@ -365,6 +375,7 @@ function drinkDay(d){
  modal(d+' · '+sum(a,'ml')+' ml',[],()=>{},a.map(r=>btn(esc(r.time)+' · '+r.ml+' ml',()=>{dialog.close();waterForm(d,r)})).join('')+btn('添加记录',()=>{dialog.close();waterForm(d)}))
 }
 function quick(h){
+ if(simpleHabit(h))return detail(h,today())
  if(h.id==='water')return put(drink(db.rows,false,crypto.randomUUID()))
  if(values(db.rows,h)(today()))return detail(h,today())
  put({type:'足迹',id:'dot:'+h.id+':'+today(),hid:h.id,date:today(),title:h.title,value:'✓'})
@@ -402,14 +413,14 @@ function life(){
  return '<div class=track>'+waterPanel(visible.find(h=>h.id==='water'))+'<div class=rail><b>生活足迹</b>'+['周','月','年'].map(t=>btn(t,()=>{span=t;habitIndex=0;render()},span===t?'active':'')).join('')+btn('管理',manage)+'</div><div class=rail>'+btn('‹',()=>movePeriod(-1))+'<small>'+label+'</small>'+btn('›',()=>movePeriod(1))+btn('今天',()=>{lifeDay=today();render()})+'</div>'+
  (weekly?'<div class="strip captions"><small>习惯</small>'+dates.map((d,i)=>'<small class="'+(d===today()?'now':'')+'">'+daysOf[i]+'<br>'+Number(d.slice(-2))+'</small>').join('')+'<small>今日</small></div>':'')+
  section.map(h=>{
- let value=values(db.rows,h),w=h.id==='water',v=w&&water(db.rows,today()).length?sum(water(db.rows,today()),'ml')+'ml':value(today()),goal=h.goal?' · 目标 '+h.goal+esc(h.unit):''
+ let value=values(db.rows,h),w=h.id==='water',v=w&&water(db.rows,today()).length?sum(water(db.rows,today()),'ml')+'ml':value(today()),goal=!simpleHabit(h)&&h.goal?' · 目标 '+h.goal+esc(h.unit):''
  let dots='<div class="dots '+(span==='年'?'year':'')+'" style="--tone:'+h.color+'">'+(span==='年'?'':Array.from(daysOf,x=>'<small>'+x+'</small>').join(''))+'<i></i>'.repeat(weekIndex(start))+dates.map(d=>{
  let v=value(d)
  if(d>today())return '<i></i>'
  let desc=d+' '+(v||'未记录')
  return btn('<span aria-label="'+esc(desc)+'" title="'+esc(desc)+'">'+(span==='年'?'':+d.slice(-2))+'</span>',()=>detail(h,d),(v?'solid ':'')+(d===today()?'current':''))
  }).join('')+'</div>'
- if(!weekly)return '<div class=rail>'+btn(esc(h.title),()=>configure(h))+'<small>'+esc(v)+goal+'</small>'+btn('记录',()=>detail(h,today()))+'</div>'+dots
+ if(!weekly)return '<div class=rail>'+btn(esc(h.title),()=>simpleHabit(h)?detail(h,today()):configure(h))+'<small>'+esc(v)+goal+'</small>'+btn(simpleHabit(h)?(v?'撤销':'打卡'):'记录',()=>detail(h,today()))+'</div>'+dots
  return '<div class=strip style="--tone:'+h.color+'">'+btn(esc(h.title),()=>detail(h,today()),'habitName')+dates.map(d=>d>today()?'<i></i>':btn('<i aria-label="'+d+' '+esc(value(d)||'未记录')+'"></i>',()=>detail(h,d),value(d)?'hit':'')).join('')+btn(esc(v||'＋'),()=>w?drinkDay(today()):quick(h),'mark')+'</div>'
  }).join('')+'<div class=rail>'+btn('健康记录',()=>go('健康'))+(visible.length>count?btn('‹ 上一组',()=>change(-1))+btn('下一组 ›',()=>change(1)):'')+btn('＋ 习惯',()=>configure())+'</div></div>'
 }
@@ -423,7 +434,7 @@ function widgetPrefs(){
  })
 }
 function widgetHelp(){
- return card('iPhone 小组件',btn('选择生活足迹展示项',widgetPrefs)+btn('复制 Scriptable 脚本',async()=>{let r=await fetch('./Sulis.js?v=123');if(!r.ok)throw Error('请联网后重试');let code=await r.text();if(!code.includes('Script.complete()'))throw Error('脚本不可用');try{await navigator.clipboard.writeText(code);alert('已复制，粘贴至 Scriptable 新脚本')}catch{modal('全选并复制',[['code','脚本',code,'area']],()=>{})}})+'<p>安装 Scriptable，复制 <a href="./Sulis.js?v=123" target="_blank" rel="noopener">组件脚本</a> 建立 Sulis 脚本并运行登录。主屏幕添加两个 Scriptable 小组件，分别选中号和小号，长按编辑，Script 都选 Sulis。</p><small>使用同一账号。点小号组件自动记录 200 ml，3 秒内防连点。中号仅展示。撤销在习惯页顶部。系统决定刷新时间。</small><details><summary>小号快速返回桌面（可选）</summary><p>在快捷指令中新建 SulisWater。第一步添加「前往主屏幕」，第二步添加 Scriptable 的 Run Script，选 Sulis，参数选「快捷指令输入」，关闭运行时显示和在 App 中运行（如有）。长按小号组件编辑，Parameter 填 fast。清空参数可恢复普通模式。</p></details><small>首次可能要求授权。</small>')
+ return card('iPhone 小组件','<p><a href="./life.html?v=clear4" target="_blank" rel="noopener">更新中号生活足迹脚本</a></p>'+btn('选择生活足迹展示项',widgetPrefs)+btn('复制 Scriptable 脚本',async()=>{let r=await fetch('./Sulis.js?v=123');if(!r.ok)throw Error('请联网后重试');let code=await r.text();if(!code.includes('Script.complete()'))throw Error('脚本不可用');try{await navigator.clipboard.writeText(code);alert('已复制，粘贴至 Scriptable 新脚本')}catch{modal('全选并复制',[['code','脚本',code,'area']],()=>{})}})+'<p>安装 Scriptable，复制 <a href="./Sulis.js?v=123" target="_blank" rel="noopener">组件脚本</a> 建立 Sulis 脚本并运行登录。小号选 Sulis，中号单独使用上方生活足迹脚本。</p><small>使用同一账号。点小号组件自动记录 200 ml，3 秒内防连点。中号仅展示。撤销在习惯页顶部。系统决定刷新时间。</small><details><summary>小号快速返回桌面（可选）</summary><p>在快捷指令中新建 SulisWater。第一步添加「前往主屏幕」，第二步添加 Scriptable 的 Run Script，选 Sulis，参数选「快捷指令输入」，关闭运行时显示和在 App 中运行（如有）。长按小号组件编辑，Parameter 填 fast。清空参数可恢复普通模式。</p></details><small>首次可能要求授权。</small>')
 }
 let lastDay=today()
 function pulse(){

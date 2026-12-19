@@ -1,4 +1,4 @@
-// SULIS LIFE · CLEAR 3 · 中号透明版
+// SULIS LIFE · CLEAR 4 · 中号透明版
 const host='https://kenjutratwrpbuhnlnwu.supabase.co', apikey='sb_publishable_0K_DcFY45MroW__AhioNXw_UQ4PFOZL'
 
 const localDay=()=>new Date(Date.now()+28800000).toISOString().slice(0,10)
@@ -12,6 +12,7 @@ const bases=[
  ['water','饮水','#75bfe6','数值','ml'],
  ['sleep','睡眠','#e5b651','数值','h']]
 const aliases=[['不背单词'],['运动','轻量运动'],['规律饮食','三餐','吃早餐','吃午餐','吃晚餐'],['饮水','喝水','起床喝水','下午喝水'],['睡眠','准备睡觉']]
+const simpleHabit=h=>['words','sport','sleep'].includes(h.id)
 function models(rows){
  let items=bases.map(([id,title,color,mode,unit],order)=>({id,title,color,mode,unit,order,goal:id==='water'?2000:0,legacy:[]}))
  for(let h of rows.filter(r=>r.type==='习惯')){
@@ -24,7 +25,7 @@ function models(rows){
   if(!h){h={id:x.id.slice(4),legacy:[]};items.push(h)}
   Object.assign(h,{title:x.title,color:x.color,mode:x.mode,unit:x.unit,goal:x.goal,order:x.order,hidden:x.hidden,removed:x.removed})
  }
- return items.filter(h=>!h.removed).sort((a,b)=>a.order-b.order)
+ return items.filter(h=>!h.removed&&h.id!=='meals').sort((a,b)=>a.order-b.order).map((h,order)=>({...h,order}))
 }
 function chosen(rows){
  let hs=models(rows).filter(x=>!x.hidden),ids=(rows.find(r=>r.id==='life-widget')||{}).ids||[]
@@ -46,6 +47,7 @@ function values(rows,h){
  return d=>{
  let v=map.get(d)
  if(v==null)return ''
+ if(simpleHabit(h))return '✓'
  if(h.id==='water'&&v!=='✓'){
  if(h.mode==='打卡')return '✓'
  if(h.mode==='文字'){const events=water(rows,d);return events.map(e=>e.notes||e.time).pop()||''}
@@ -93,6 +95,7 @@ function union(rows,events){
  return rows.concat(events.filter(e=>!ids.has(e.id)))
 }
 
+let cached=false
 async function records(){
  const uid=session.user
  try{
@@ -100,7 +103,7 @@ async function records(){
  if(session.user!==uid)throw Error('账号已切换')
  const [r]=await api('/rest/v1/sulis_v1?select=records&owner=eq.'+uid,'GET',null,session.access)
  if(get('auth',{})?.user===uid)cache(r?r.records:[])
- }catch{}
+ }catch{cached=true}
  if(get('auth',{})?.user!==uid)return []
  return union(get('cache.'+uid,[]),get('pending.'+uid,[]))
 }
@@ -124,19 +127,24 @@ function lifeGlass(rows,dark,clear){
  const pos=weekIndex(today),cx=i=>105+i*25
  const px=cx(pos)
  rect(px-6,45,12,1,ink,.85)
- text(18,10,180,'S U L I S   ·   M Y  L I F E',8.5,true,'left',sub)
+ text(18,10,180,cached?'SULIS  ·  离线缓存':'S U L I S   ·   M Y  L I F E',8.5,true,'left',sub)
  text(247,9,79,today.slice(5).replace('-',' / '),10,true,'right',sub)
  text(17,28,77,'生活足迹',16,true)
  for(let i=0;i<7;i++)text(cx(i)-10,31,20,'一二三四五六日'[i],10,i===pos,'center',i===pos?ink:sub)
- chosen(rows).forEach((h,j)=>{
- let v=values(rows,h),y=59+j*21.1
+ const habits=chosen(rows)
+ habits.forEach((h,j)=>{
+ let v=values(rows,h),y=habits.length===4?63+j*26:59+j*21.1
  const cut=(s,n)=>Array.from(s).length>n?Array.from(s).slice(0,n-1).join('')+'…':s
  text(18,y-7.4,75,cut(h.title,6),11.6,true)
  for(let i=0;i<=pos;i++){
  let x=cx(i),hit=v(plusDay(today,i-pos))
  circle(x,y,hit?4.5:3.6,ink,hit ? .96:.18)
  }
- text(269,y-7,57,cut(v(today),7),11,true,'right')
+ if(v(today)==='✓'){
+ const tick=new Path()
+ tick.move(new Point(313,y));tick.addLine(new Point(317,y+4));tick.addLine(new Point(325,y-5))
+ d.addPath(tick);d.setStrokeColor(new Color(ink));d.setLineWidth(2.2);d.strokePath()
+ }else text(269,y-7,57,cut(v(today),7),11,true,'right')
  })
  return d.getImage()
 }
@@ -153,7 +161,7 @@ async function main(){
  }
  const fm=FileManager.local(),file=fm.joinPath(fm.documentsDirectory(),'SulisLife-background.png')
  if(inApp){
- const a=new Alert();a.title='生活足迹 · 单色透明版 3'
+ const a=new Alert();a.title='生活足迹 · 一键打卡版 4'
  a.message=clear?'系统支持透明。桌面参数留空即可。':'系统未启用透明。选一张相同壁纸的空白主屏幕截图，按当前中间位置自动裁切。仅保存到本机。'
  a.addAction('预览');a.addAction('选择空白桌面截图 · 中间位置');a.addAction('选择已裁好的横向壁纸');a.addAction('清除本机壁纸');a.addCancelAction('取消')
  const n=await a.presentSheet()
@@ -178,7 +186,10 @@ async function main(){
  const image=w.addImage(lifeGlass(rows,dark,clear))
  image.applyFittingContentMode()
  image.resizable=true
- w.refreshAfterDate=new Date(Date.now()+900000)
+ w.refreshAfterDate=new Date(Date.now()+300000)
+ if(v[0]>=17&&typeof w.addRefreshButton==='function'&&param!=='minimal'){
+ try{w.addRefreshButton('↻')}catch{}
+ }
  if(inApp)await w.presentMedium()
  else Script.setWidget(w)
 }
