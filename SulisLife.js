@@ -1,0 +1,181 @@
+const host='https://kenjutratwrpbuhnlnwu.supabase.co', apikey='sb_publishable_0K_DcFY45MroW__AhioNXw_UQ4PFOZL'
+
+const localDay=()=>new Date(Date.now()+28800000).toISOString().slice(0,10)
+const clockCN=()=>new Date(Date.now()+28800000).toISOString().slice(11,16)
+const plusDay=(d,n)=>new Date(Date.parse(d)+86400000*n).toISOString().slice(0,10)
+const weekIndex=d=>(new Date(d).getUTCDay()+6)%7
+const bases=[
+ ['words','不背单词','#b7a0e1','数值','词'],
+ ['sport','运动','#91b498','数值','min'],
+ ['meals','规律饮食','#ed998f','打卡','餐'],
+ ['water','饮水','#75bfe6','数值','ml'],
+ ['sleep','睡眠','#e5b651','数值','h']]
+const aliases=[['不背单词'],['运动','轻量运动'],['规律饮食','三餐','吃早餐','吃午餐','吃晚餐'],['饮水','喝水','起床喝水','下午喝水'],['睡眠','准备睡觉']]
+function models(rows){
+ let items=bases.map(([id,title,color,mode,unit],order)=>({id,title,color,mode,unit,order,goal:id==='water'?2000:0,legacy:[]}))
+ for(let h of rows.filter(r=>r.type==='习惯')){
+  let i=aliases.findIndex(names=>names.includes(h.title))
+  if(i>=0)items[i].legacy.push(h.id)
+  else items.push({id:'legacy-'+h.id,title:h.title,color:'#b09a81',mode:'打卡',unit:'',order:items.length,legacy:[h.id]})
+ }
+ for(let x of rows.filter(r=>r.type==='足迹设置')){
+  let h=items.find(i=>'cfg:'+i.id===x.id)
+  if(!h){h={id:x.id.slice(4),legacy:[]};items.push(h)}
+  Object.assign(h,{title:x.title,color:x.color,mode:x.mode,unit:x.unit,goal:x.goal,order:x.order,hidden:x.hidden,removed:x.removed})
+ }
+ return items.filter(h=>!h.removed).sort((a,b)=>a.order-b.order)
+}
+function chosen(rows){
+ let hs=models(rows).filter(x=>!x.hidden),ids=(rows.find(r=>r.id==='life-widget')||{}).ids||[]
+ return [...new Set([...ids,...hs.map(h=>h.id)])].map(id=>hs.find(h=>h.id===id)).filter(Boolean).slice(0,5)
+}
+function water(rows,date){
+ let voided=new Set(rows.filter(x=>x.type==='撤销饮水').map(x=>x.ref))
+ return rows.filter(x=>x.type==='饮水'&&x.date===date&&!voided.has(x.id)).sort((a,b)=>a.time.localeCompare(b.time)||a.stamp-b.stamp)
+}
+function values(rows,h){
+ const map=new Map(),voided=new Set(rows.filter(x=>x.type==='撤销饮水').map(x=>x.ref))
+ for(const r of rows){
+ if(r.type==='打卡'&&h.legacy.some(k=>r.id.startsWith(k+'@')))map.set(r.date,'✓')
+ }
+ for(const r of rows){
+ if(h.id==='water'&&r.type==='饮水'&&!voided.has(r.id))map.set(r.date,(Number(map.get(r.date))||0)+r.ml)
+ if(r.type==='足迹'&&r.hid===h.id){if(r.cleared)map.delete(r.date);else map.set(r.date,r.value||'✓')}
+ }
+ return d=>{
+ let v=map.get(d)
+ if(v==null)return ''
+ if(h.id==='water'&&v!=='✓'){
+ if(h.mode==='打卡')return '✓'
+ if(h.mode==='文字'){const events=water(rows,d);return events.map(e=>e.notes||e.time).pop()||''}
+ return v+'ml'
+ }
+ return v==='✓'?'✓':String(v)+(h.mode==='数值'||h.id==='meals'?h.unit:'')
+ }
+}
+
+// Sulis Life · medium only. Uses the existing Sulis Keychain session.
+const prefix='sulis.os.12.',today=localDay()
+const get=(k,d)=>Keychain.contains(prefix+k)?JSON.parse(Keychain.get(prefix+k)):d
+const set=(k,v)=>Keychain.set(prefix+k,JSON.stringify(v))
+let session=get('auth',null)
+const inApp=config.runsInApp
+async function api(path,method='GET',body,token){
+ const req=new Request(host+path)
+ req.timeoutInterval=6;req.method=method
+ req.headers={apikey,'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token,Prefer:'return=representation'}:{})}
+ if(body)req.body=JSON.stringify(body)
+ let data=await req.loadJSON()
+ if(req.response.statusCode>=300)throw Error('请求失败 '+req.response.statusCode)
+ return data
+}
+async function auth(data){
+ const kind=data.password?'password':'refresh_token'
+ const s=await api('/auth/v1/token?grant_type='+kind,'POST',data)
+ session={user:s.user.id,access:s.access_token,refresh:s.refresh_token,exp:s.expires_at}
+ set('auth',session)
+}
+async function login(){
+ let a=new Alert();a.title='登录 Sulis OS';a.addTextField('邮箱');a.addSecureTextField('密码');a.addAction('登录');a.addCancelAction('取消')
+ if(await a.presentAlert()<0)return false
+ await auth({email:a.textFieldValue(0).trim(),password:a.textFieldValue(1)})
+ return true
+}
+function cache(rows){
+ const ids=['习惯','足迹设置','组件设置','打卡','足迹','饮水','撤销饮水']
+ const filtered=rows.filter(x=>ids.includes(x.type)&&(!['打卡','足迹','饮水','撤销饮水'].includes(x.type)||x.date>=plusDay(today,-7))).map(x=>{
+ const {photo,notes,...rest}=x;return x.type==="饮水"?x:rest})
+ set('cache.'+session.user,filtered)
+}
+function union(rows,events){
+ const ids=new Set(rows.map(r=>r.id))
+ return rows.concat(events.filter(e=>!ids.has(e.id)))
+}
+
+async function records(){
+ const uid=session.user
+ try{
+ if(session.exp<Date.now()/1000+90)await auth({refresh_token:session.refresh})
+ if(session.user!==uid)throw Error('账号已切换')
+ const [r]=await api('/rest/v1/sulis_v1?select=records&owner=eq.'+uid,'GET',null,session.access)
+ if(get('auth',{})?.user===uid)cache(r?r.records:[])
+ }catch{}
+ if(get('auth',{})?.user!==uid)return []
+ return union(get('cache.'+uid,[]),get('pending.'+uid,[]))
+}
+function lifeGlass(rows,dark,clear){
+ const d=new DrawContext()
+ d.size=new Size(344,164);d.opaque=false;d.respectScreenScale=true
+ const ink=dark?'fffaf3':'322e35',sub=dark?'e6dfdc':'605561'
+ function fill(c,a){d.setFillColor(new Color(c.replace('#',''),a))}
+ function rect(x,y,w,h,c,a=1){fill(c,a);d.fillRect(new Rect(x,y,w,h))}
+ function circle(x,y,r,c,a=1){fill(c,a);d.fillEllipse(new Rect(x-r,y-r,r*2,r*2))}
+ function glow(x,y,r,c,k){for(let j=40;j>0;j--)circle(x,y,r*Math.sqrt(j/40),c,k*(1-j/42))}
+ function text(x,y,w,s,n,b=false,align='left',c=ink){
+ d.setFont(b?Font.boldSystemFont(n):Font.systemFont(n))
+ if(align==='right')d.setTextAlignedRight()
+ else if(align==='center')d.setTextAlignedCenter()
+ else d.setTextAlignedLeft()
+ d.setTextColor(new Color(c))
+ d.drawTextInRect(String(s),new Rect(x,y,w,n+5))
+ }
+ if(!clear)rect(0,0,344,164,dark?'222431':'f6f1eb')
+ glow(14,8,185,dark?'976543':'ffce97',clear?.009:.029)
+ glow(306,13,185,dark?'68609a':'c7bbfa',clear?.008:.032)
+ glow(180,177,164,dark?'316e77':'98dfdf',clear?.007:.028)
+ rect(0,0,344,164,dark?'171823':'ffffff',clear?.29:dark?.11:.24)
+ rect(0,0,344,1,'ffffff',.56)
+ rect(0,1,1,163,'ffffff',.24)
+ const pos=weekIndex(today),cx=i=>105+i*25
+ const px=cx(pos)
+ function pill(x,y,w,h,c,a){
+ const path=new Path();path.addRoundedRect(new Rect(x-w/2,y,w,h),w/2,w/2)
+ fill(c,a);d.addPath(path);d.fillPath()
+ }
+ pill(px,28,21,129,'ffffff',dark?.31:.85)
+ pill(px,29,19,127,dark?'373444':'ffffff',dark?.8:.44)
+ text(18,10,180,'S U L I S   ·   M Y  L I F E',8.5,true,'left',sub)
+ text(247,9,79,today.slice(5).replace('-',' / '),10,true,'right',sub)
+ text(17,28,77,'生活足迹',16,true)
+ for(let i=0;i<7;i++)text(cx(i)-10,31,20,'一二三四五六日'[i],10,i===pos,'center',i===pos?ink:sub)
+ chosen(rows).forEach((h,j)=>{
+ let v=values(rows,h),y=59+j*21.1
+ const cut=(s,n)=>Array.from(s).length>n?Array.from(s).slice(0,n-1).join('')+'…':s
+ text(18,y-7.4,75,cut(h.title,6),11.6,true)
+ for(let i=0;i<=pos;i++){
+ let x=cx(i),hit=v(plusDay(today,i-pos))
+ if(hit){
+ circle(x,y+.65,5.75,'363140',.13)
+ circle(x,y,5.65,'ffffff',.84)
+ circle(x,y,5.1,h.color)
+ circle(x-1.35,y-1.8,1.55,'ffffff',.34)
+ }else{
+ circle(x,y,4.7,ink,.065);circle(x,y,4.4,h.color,.23)
+ }
+ }
+ text(269,y-7,57,cut(v(today),7),11,true,'right')
+ })
+ return d.getImage()
+}
+async function main(){
+ if(!session&&inApp)await login()
+ const w=new ListWidget()
+ if(!session){w.addText('请先运行 Sulis 登录');Script.setWidget(w);return}
+ const dark=Device.isUsingDarkAppearance(),rows=await records()
+ const param=String(args.widgetParameter||'').trim().toLowerCase()
+ const v=Device.systemVersion().split('.').map(Number)
+ let clear=false
+ if(param!=='frost'&&(v[0]>27||v[0]===27&&v[1]>=2)){
+ try{if(typeof w.backgroundStyle==='string'){w.backgroundStyle='transparent';clear=w.backgroundStyle==='transparent'}}catch{}
+ }
+ w.backgroundColor=new Color(dark?'262532':'f5f1eb')
+ w.setPadding(0,0,0,0)
+ const image=w.addImage(lifeGlass(rows,dark,clear))
+ image.applyFittingContentMode()
+ image.resizable=true
+ w.refreshAfterDate=new Date(Date.now()+900000)
+ if(inApp)await w.presentMedium()
+ else Script.setWidget(w)
+}
+await main()
+Script.complete()

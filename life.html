@@ -1,0 +1,12 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>生活足迹 · Sulis</title>
+<style>body{max-width:480px;margin:6vh auto;padding:22px;background:#faf6ef;color:#423830;font:16px/1.8 system-ui}button{display:block;background:#80573a;color:white;border:0;padding:14px 18px;border-radius:16px;width:100%;font-size:16px}textarea{width:100%;height:160px}small{letter-spacing:2px}li{padding:5px}a{color:inherit}</style>
+<small>SULIS · MY LIFE</small><h1>生活足迹 · 柔雾玻璃</h1><button disabled>正在加载</button><textarea hidden readonly></textarea>
+<ol><li>在 Scriptable 点「＋」新建 SulisLife，粘贴、保存并运行。保留原来的饮水脚本。</li><li>长按桌面中号组件 → 编辑小组件 → Script 选 SulisLife。Parameter 留空。</li><li>支持透明背景时随系统显示。填 frost 可固定使用柔雾配色。小号组件无需修改。</li></ol><a href="SulisLife.js">查看脚本源文件</a>
+<script>
+const b=document.querySelector('button'),box=document.querySelector('textarea')
+fetch('SulisLife.js',{cache:'no-store'}).then(r=>r.text()).then(s=>{
+ if(!s.includes('function lifeGlass'))throw Error()
+ b.disabled=false;b.textContent='复制中号组件脚本'
+ b.onclick=async()=>{try{await navigator.clipboard.writeText(s);b.textContent='已复制，去 Scriptable 新建脚本'}catch{box.hidden=false;box.value=s;box.select();b.textContent='请长按下方内容全选并复制'}}
+}).catch(()=>b.textContent='请刷新或打开下方源文件')
+</script></html>
