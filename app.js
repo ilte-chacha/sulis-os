@@ -231,7 +231,7 @@ function settings(){
  await request('/auth/v1/logout',{},'POST',session.access_token)
  localStorage.removeItem(key+'-before11');localStorage.removeItem(key+'-before12');localStorage.removeItem(key);setSession(null)
  }):'<p>本机试用区与账号隔离。登录前请先导出，登录后导入。仅在个人设备保存数据。</p>'+btn('登录',()=>auth(false),'active')+btn('注册',()=>auth(true)))+
- card('数据管理 · V1.3.2',(localStorage.getItem(key+'-before12')?btn('导出首次修改前快照',()=>backup(JSON.parse(localStorage.getItem(key+'-before12')).rows)):'')+btn('导出备份',()=>backup())+btn('导入 / 恢复',imports)+btn('清空记录',()=>{if(prompt('会同步清空当前空间。请输入「清空」')==='清空')save([])}))
+ card('数据管理 · V1.3.3',(localStorage.getItem(key+'-before12')?btn('导出首次修改前快照',()=>backup(JSON.parse(localStorage.getItem(key+'-before12')).rows)):'')+btn('导出备份',()=>backup())+btn('导入 / 恢复',imports)+btn('清空记录',()=>{if(prompt('会同步清空当前空间。请输入「清空」')==='清空')save([])}))
 }
 document.onclick=async e=>{let b=e.target.closest('[data-i]');if(b)try{await actions[b.dataset.i]()}catch(err){alert(err.message)}}
 document.body.classList.toggle('dark',localStorage.mode?localStorage.mode==='dark':matchMedia('(prefers-color-scheme: dark)').matches)
@@ -470,7 +470,27 @@ const habitArt={
 }
 // USDA FoodData Central SR Legacy, per 100g: fibre, protein, fat, carbs, kcal, NDB.
 const foodTable=[["切达奶酪",0,22.87,33.31,3.37,403,1009],["全脂牛奶|牛奶",0,3.15,3.25,4.8,61,1077],["原味全脂酸奶|酸奶",0,3.47,3.25,4.66,61,1116],["生鸡蛋",0,12.56,9.51,0.72,143,1123],["水煮蛋|鸡蛋|煮鸡蛋",0,12.58,10.61,1.12,155,1129],["橄榄油",0,0,100,0,884,4053],["菜籽油",0,0,100,0,884,4582],["烤鸡胸肉|鸡胸肉|鸡胸",0,31.02,3.57,0,165,5064],["苹果",2.4,0.26,0.17,13.81,52,9003],["牛油果",6.7,2,14.66,8.53,160,9037],["香蕉",2.6,1.09,0.33,22.84,89,9040],["蓝莓",2.4,0.74,0.33,14.49,57,9050],["橙子",2.4,0.94,0.12,11.75,47,9200],["草莓",2,0.67,0.3,7.68,32,9316],["西瓜",0.4,0.61,0.15,7.55,30,9326],["水煮西兰花|西兰花",3.3,2.38,0.41,7.18,35,11091],["胡萝卜",2.8,0.93,0.24,9.58,41,11124],["熟甜玉米|玉米",2.4,3.41,1.5,20.98,96,11168],["黄瓜",0.5,0.65,0.11,3.63,15,11205],["白蘑菇",1,3.09,0.34,3.26,22,11260],["水煮土豆|土豆",1.8,1.71,0.1,20.01,86,11367],["菠菜",2.2,2.86,0.39,3.63,23,11457],["烤红薯|红薯",3.3,2.01,0.15,20.71,90,11508],["番茄|西红柿",1.2,0.88,0.2,3.89,18,11529],["杏仁",12.5,21.15,49.93,21.55,579,12061],["核桃",6.7,15.23,65.21,13.71,654,12155],["生三文鱼|三文鱼",0,19.84,6.34,0,142,15076],["熟虾|虾仁|虾",0,22.78,1.7,1.52,119,15151],["煮黑豆|黑豆",8.7,8.86,0.54,23.71,132,16015],["煮鹰嘴豆|鹰嘴豆",7.6,8.86,2.59,27.42,164,16057],["煮扁豆|扁豆",7.9,9.02,0.38,20.13,116,16070],["花生",8.5,25.8,49.24,16.13,567,16087],["嫩豆腐|豆腐",0.2,7.17,3.69,1.18,61,16127],["全麦面包",6,12.45,3.5,42.71,252,18075],["白糖",0,0,0,99.98,387,19335],["糙米饭",1.6,2.74,0.97,25.58,123,20037],["干燕麦|燕麦片|燕麦",10.6,16.89,6.9,66.27,389,20038],["白米饭|米饭",0.4,2.69,0.28,28.17,130,20045],["熟意面|意面",1.8,5.8,0.93,30.86,158,20121]]
+const dishes={
+ '番茄炒蛋':['scrambled eggs with tomatoes','番茄150克,鸡蛋100克,菜籽油8克'],
+ '蛋炒饭':['egg fried rice','米饭200克,鸡蛋50克,菜籽油10克'],
+ '鸡胸肉沙拉':['chicken salad','鸡胸肉100克,黄瓜80克,番茄80克,橄榄油5克'],
+ '清炒西兰花':['stir fried broccoli','西兰花150克,菜籽油6克'],
+ '三明治':['egg sandwich','全麦面包65克,鸡蛋50克,黄瓜30克'],
+ '牛奶燕麦':['oatmeal with milk','燕麦40克,牛奶200克'],
+ '鸡肉饭':['chicken and rice','鸡胸肉100克,米饭180克,西兰花60克,菜籽油6克'],
+ '虾仁炒饭':['shrimp fried rice','虾仁80克,米饭200克,菜籽油10克'],
+ '番茄意面':['tomato spaghetti','意面200克,番茄100克,橄榄油8克'],
+ '米饭':['white rice','米饭150克'],'鸡蛋':['boiled egg','鸡蛋50克'],'苹果':['apple','苹果160克'],'香蕉':['banana','香蕉100克'],'豆腐':['tofu','豆腐120克'],'牛奶':['milk','牛奶250克'],'酸奶':['yogurt','酸奶150克'],'红薯':['sweet potato','红薯150克'],'玉米':['corn on the cob','玉米120克'],'全麦面包':['whole wheat bread','全麦面包35克']
+}
 function estimateDiet(input){
+ const assumptions=[]
+ input=input.split(/[，,、；;\n]+/).map(raw=>{
+ const name=raw.trim().replace(/西红柿|番茄/g,'番茄').replace('炒鸡蛋','炒蛋').replace(/^(半份|小份|大份|一份|一碗|一个)/,'').replace(/(半份|小份|大份|一份|1份)$/,'')
+ if(!Object.hasOwn(dishes,name))return raw
+ const scale=raw.includes('半份')?.5:raw.includes('小份')?.75:raw.includes('大份')?1.5:1
+ assumptions.push(name+' × '+scale)
+ return dishes[name][1].replace(/\d+/g,n=>Number(n)*scale)
+ }).join(',')
  const totals=[0,0,0,0,0],miss=[],items=[]
  for(const part of input.replace(/(克|g|碗|个)\s+(?=[\u4e00-\u9fff])/gi,'$1，').split(/[，,、；;\n]+/).map(s=>s.trim()).filter(Boolean)){
  const m=part.replace(/\s/g,'').match(/^([^0-9.]+)(\d+(?:\.\d+)?)(克|g|个|碗)$/i)
@@ -480,35 +500,59 @@ function estimateDiet(input){
  items.push(row[0].split('|')[0]+' '+Number(grams.toFixed(2))+'g')
  totals.forEach((_,i)=>totals[i]+=row[i+1]*grams/100)
  }
- return {items,miss,totals}
+ return {items,miss,totals,assumptions}
 }
 function dietForm(h,date=today()){
  const navigate=d=>{if(input.value!==(old?.notes||'')&&!confirm('放弃未保存的饮食修改并切换日期？'))return;dialog.close();dietForm(h,d)}
  const id='dot:diet:'+date,old=db.rows.find(x=>x.id===id)
- modal('饮食 · '+date,[['notes','今天吃了什么？按可食重量填写，逗号或换行分隔',old?.notes||'','area']],f=>{
+ modal('饮食 · '+date,[['notes','菜名或食材，逗号或换行分隔',old?.notes||'','area']],f=>{
  if(!f.notes.trim())throw Error('请填写饮食记录')
  put({type:'足迹',id,hid:'diet',date,title:h.title,value:'✓',notes:f.notes.trim()})
- },'<div id="nutrition"></div><details><summary>支持的食物与份量</summary><small>鸡蛋按每个 50g，米饭按每碗 150g。其他食物请填克数。未注明的蔬果按生重，调味和烹调油需另记。</small><p>'+foodTable.map(x=>x[0].split('|')[0]).join('、')+'</p><a target="_blank" rel="noreferrer" href="https://fdc.nal.usda.gov/download-datasets/">USDA SR Legacy · 2018</a></details><div class=row>'+btn('‹ 前一天',()=>navigate(shift(date,-1)))+(date<today()?btn('后一天 ›',()=>navigate(shift(date,1))):'')+(old?btn('删除当天饮食',()=>{if(confirm('删除当天饮食？')){save(db.rows.filter(x=>x.id!==id));dialog.close()}}):'')+'</div>')
+ },'<label>拍照或选图 · 本机识别（模型约 150 MB，建议 Wi-Fi）<input type=file accept="image/*" id=mealPhoto></label><div id=guesses aria-live=polite></div><div id="nutrition"></div><details><summary>支持的食物与份量</summary><small>鸡蛋按每个 50g，米饭按每碗 150g。可直接填 '+Object.keys(dishes).join('、')+'。可加半份、小份或大份（0.5、0.75、1.5 倍），其他食材请填克数。未注明的蔬果按生重，调味和烹调油需另记。</small><p>'+foodTable.map(x=>x[0].split('|')[0]).join('、')+'</p><a target="_blank" rel="noreferrer" href="https://fdc.nal.usda.gov/download-datasets/">USDA SR Legacy · 2018</a></details><div class=row>'+btn('‹ 前一天',()=>navigate(shift(date,-1)))+(date<today()?btn('后一天 ›',()=>navigate(shift(date,1))):'')+(old?btn('删除当天饮食',()=>{if(confirm('删除当天饮食？')){save(db.rows.filter(x=>x.id!==id));dialog.close()}}):'')+'</div>')
  const input=form.elements.notes
- input.placeholder='米饭1碗，鸡蛋2个，西兰花100克'
+ input.placeholder='番茄炒蛋，半份米饭，苹果'
+ $('#mealPhoto').onchange=e=>guessMeal(e.target,input,$('#guesses'))
  function preview(){
- const {items,miss,totals:t}=estimateDiet(input.value)
+ const {items,miss,totals:t,assumptions}=estimateDiet(input.value)
  const tips=[]
  if(!miss.length&&items.length){
+ tips.push(items.some(x=>/鸡胸|奶|虾|鱼|蛋/.test(x))?'糙米饭配豆腐和西兰花':'鸡蛋全麦三明治配番茄')
  if(t[0]===0)tips.push('搭配西兰花、鹰嘴豆或全谷物增加膳食纤维')
  if(!items.some(x=>/蛋|鸡胸|奶|虾|鱼|豆/.test(x)))tips.push('可搭配鸡蛋、豆腐或鱼作为蛋白质来源')
  if(!items.some(x=>/油|核桃|杏仁|花生|三文鱼/.test(x)))tips.push('可以少量坚果补充不饱和脂肪')
  }
- $('#nutrition').innerHTML=(miss.length?'<p><b>未计入估算</b> '+esc(miss.join('、'))+'。请核对名称和克数，混合菜可拆成食材。</p>':'')+(items.length?'<small>'+items.join(' · ')+'</small><h3>已识别食物合计 · 约 '+Math.round(t[4])+' 千卡</h3><div class=nutri>'+['膳食纤维','蛋白质','脂肪','碳水'].map((s,i)=>'<div><small>'+s+'</small><br><b>'+t[i].toFixed(1)+' g</b></div>').join('')+'</div>'+(tips.length?'<p>下一餐可选 · '+tips.join('；')+'</p>':'')+'<small>按食材平均值粗估。搭配建议只参考已填食物，不代表全天缺乏或个人需求。</small>':'')
+ $('#nutrition').innerHTML=(assumptions.length?'<p>按常见份量粗估 · '+assumptions.join('、')+'。可在菜名前加「半份」或「大份」调整。</p>':'')+(miss.length?'<p><b>未计入估算</b> '+esc(miss.join('、'))+'。请核对名称和克数，混合菜可拆成食材。</p>':'')+(items.length?'<small>'+items.join(' · ')+'</small><h3>已识别食物合计 · 约 '+Math.round(t[4])+' 千卡</h3><div class=nutri>'+['膳食纤维','蛋白质','脂肪','碳水'].map((s,i)=>'<div><small>'+s+'</small><br><b>'+t[i].toFixed(1)+' g</b></div>').join('')+'</div>'+(tips.length?'<p>下一餐可选 · '+tips.join('；')+'</p>':'')+'<small>按食材平均值粗估。搭配建议只参考已填食物，不代表全天缺乏或个人需求。</small>':'')
  }
  input.oninput=preview;preview()
 }
-function bedtime(h){
- const id='dot:sleep:'+today(),old=db.rows.find(x=>x.id===id)
- modal('放下手机',[['time','准备睡觉的时间（手动记录）',old?.time||clockCN(),'time']],f=>{
- if(!f.time)throw Error('请选择时间')
- put({...old,id,type:'足迹',hid:'sleep',title:h.title,date:today(),time:f.time,value:'✓',cleared:false})
- })
+function sleepStamp(d,t){return Date.parse(d+'T'+t+':00+08:00')}
+function sleepCard(h,tile){
+ const d=today(),y=shift(d,-1)
+ const row=date=>db.rows.find(x=>x.id==='dot:sleep:'+date&&!x.cleared&&x.time)
+ const current=row(d),last=row(y),r=current||last
+ const waiting=r&&!r.wake&&Date.now()-sleepStamp(r.date,r.time)<86400000
+ function record(date,time,end,wake){
+ const id='dot:sleep:'+date,old=db.rows.find(x=>x.id===id)
+ const start=sleepStamp(date,time),finish=wake?sleepStamp(end,wake):0
+ if(!validDate(date)||!Number.isFinite(start)||start>Date.now())throw Error('请检查睡前日期和时间')
+ if(wake&&(!Number.isFinite(finish)||finish<=start||finish>Date.now()||finish-start>=86400000))throw Error('请核对起床日期和时间，间隔应小于一天')
+ put({...old,id,type:'足迹',hid:'sleep',title:h.title,date,time,wake,wakeDate:wake?end:'',value:'✓',cleared:false})
+ }
+ function edit(date){
+ const old=row(date)
+ modal('睡前记录 · '+date,[['time','放下手机',old?.time||'','time'],['end','起床日期',old?.wakeDate||today(),'date'],['wake','起床时间（留空表示还没起床）',old?.wake||'','time']],f=>record(date,f.time,f.end,f.wake),
+ '<div class=row>'+btn('‹ 前一天',()=>edit(shift(date,-1)))+(date<today()?btn('后一天 ›',()=>edit(shift(date,1))):'')+(old?btn('撤销打卡',()=>{if(confirm('撤销这晚的记录？')){put({...old,cleared:true});dialog.close()}}):'')+'</div>')
+ }
+ let summary='补记 / 修改'
+ if(r){
+ const minutes=(sleepStamp(r.wakeDate,r.wake)-sleepStamp(r.date,r.time))/60000
+ summary=r.wake?r.time+'–'+r.wake+' · 约'+Math.floor(minutes/60)+'时'+minutes%60+'分':r.time+' 已打卡'
+ }
+ return tile('sleep',h.title,btn(waiting?'我醒了':current?'修改记录':'我要睡了',()=>{
+ if(waiting)return record(r.date,r.time,today(),clockCN())
+ if(current||row(today()))return edit(today())
+ record(today(),clockCN(),'','')
+ },'tapTile'),'',btn(esc(summary),()=>edit(r?.date||y)))
 }
 function life(){
  const hs=models(db.rows),visible=hs.filter(h=>!h.hidden)
@@ -517,13 +561,14 @@ function life(){
  const art=id=>'<svg aria-hidden="true" viewBox="0 0 32 32"><path d="'+habitArt[id]+'"/></svg>'
  const singles=visible.filter(simpleHabit),others=visible.filter(h=>!simpleHabit(h)&&h.id!=='water')
  const check=(h,id)=>{
+ if(id==='sleep')return sleepCard(h,tile)
  if(id==='diet'){
  const item=db.rows.find(x=>x.id==='dot:diet:'+today())
  const kcal=estimateDiet(item?.notes||'')
  return tile('diet',h.title,btn('<span>'+(item?'查看 / 补记':'记录饮食')+'</span>',()=>dietForm(h),'tapTile'+(item?' checked':'')),'',btn(kcal.items.length?'约 '+Math.round(kcal.totals[4])+' 千卡':'饮食记录',()=>dietForm(h)))
  }
  const v=values(db.rows,h)(today())
- return tile(id,h.title,btn('<span>'+(v?(v==='✓'?'✓ 已打卡':esc(v)):(id==='sleep'?'早睡打卡':h.mode==='打卡'||simpleHabit(h)?'打卡':'记录'))+'</span>',()=>detail(h,today()),'tapTile'+(v?' checked':'')),'',id==='sleep'?btn((v&&db.rows.find(x=>x.id==='dot:sleep:'+today())?.time)||'放下手机',()=>bedtime(h)):id==='other'?btn('···',more):id==='words'?btn(h.goal?'目标 '+h.goal+' 词':'设置目标',()=>wordGoal(h)):'')
+ return tile(id,h.title,btn('<span>'+(v?(v==='✓'?'✓ 已打卡':esc(v)):(h.mode==='打卡'||simpleHabit(h)?'打卡':'记录'))+'</span>',()=>detail(h,today()),'tapTile'+(v?' checked':'')),'',id==='other'?btn('···',more):id==='words'?btn(h.goal?'目标 '+h.goal+' 词':'设置目标',()=>wordGoal(h)):'')
  }
  const more=()=>modal('自定义习惯',[],()=>{},others.map(h=>btn(esc(h.title)+' '+esc(values(db.rows,h)(today())),()=>{dialog.close();detail(h,today())})).join('')+btn('＋ 新增习惯',()=>{dialog.close();configure()}))
  const waterCard=waterPanel(visible.find(h=>h.id==='water'))
@@ -647,3 +692,53 @@ addEventListener('online',()=>sync())
 addEventListener('storage',e=>{if(e.key==='sulisSession'||e.key===key)location.reload()})
 setInterval(()=>{if(!document.hidden&&!dialog.open)sync()},30000)
 if('serviceWorker'in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(reg=>{document.addEventListener('visibilitychange',()=>{if(!document.hidden)reg.update().catch(()=>{})})})
+let visionFrame
+async function guessMeal(field,input,out){
+ const file=field.files[0]
+ if(!file)return
+ field.disabled=true
+ out.textContent='正在加载本机模型并识别，首次可能需要几分钟…'
+ try{
+ const photo=new Image(),url=URL.createObjectURL(file)
+ photo.src=url
+ try{await photo.decode()}finally{URL.revokeObjectURL(url)}
+ const canvas=document.createElement('canvas'),scale=480/Math.max(photo.width,photo.height)
+ canvas.width=Math.round(photo.width*scale);canvas.height=Math.round(photo.height*scale)
+ canvas.getContext('2d').drawImage(photo,0,0,canvas.width,canvas.height)
+ const labels=Object.values(dishes).map(x=>x[0])
+ const results=await new Promise((resolve,reject)=>{
+ const channel=new MessageChannel(),timer=setTimeout(()=>{channel.port1.close();reject()},180000)
+ channel.port1.onmessage=e=>{clearTimeout(timer);channel.port1.close();e.data?resolve(e.data):reject()}
+ const run=()=>visionFrame.contentWindow.postMessage({image:canvas.toDataURL('image/jpeg',.8),labels},'*',[channel.port2])
+ if(visionFrame)return run()
+ visionFrame=document.createElement('iframe')
+ visionFrame.hidden=true
+ visionFrame.sandbox='allow-scripts'
+ visionFrame.referrerPolicy='no-referrer'
+ visionFrame.srcdoc=`<meta name="referrer" content="no-referrer"><script>
+ let model
+ onmessage=async e=>{
+ const port=e.ports[0]
+ try{
+ const {pipeline,env}=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2/dist/transformers.min.js')
+ env.allowLocalModels=false;env.useBrowserCache=false;env.backends.onnx.wasm.numThreads=1
+ model ||= await pipeline('zero-shot-image-classification','Xenova/clip-vit-base-patch32',{device:'wasm',dtype:'q8'})
+ const scores=await model(e.data.image,e.data.labels)
+ port.postMessage(scores.slice(0,4).map(x=>x.label))
+ }catch{port.postMessage(null)}
+ }
+ <\/script>`
+ visionFrame.onload=run
+ document.body.appendChild(visionFrame)
+ })
+ out.textContent='点选符合的菜名，猜错可直接手填。份量按默认值估算。'
+ for(const label of results){
+ const name=Object.keys(dishes)[labels.indexOf(label)]
+ if(!name)continue
+ const b=document.createElement('button');b.type='button';b.textContent=name
+ b.addEventListener('click',()=>{input.value+=(input.value.trim()?'，':'')+name;input.dispatchEvent(new Event('input'));b.disabled=true})
+ out.append(b)
+ }
+ }catch{out.textContent='识别未成功，可能是模型下载或内存受限。可直接输入菜名。'}
+ finally{field.disabled=false;field.value=''}
+}

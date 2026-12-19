@@ -1,6 +1,6 @@
-const key='sulis-v132-'+self.registration.scope
-const files=['./','index.html','app.js?v=132','app.js','sun.png','small.png','app.webmanifest'].map(x=>new URL(x,self.registration.scope).href)
+const key='sulis-v133-'+self.registration.scope
+const files=['./','index.html','app.js?v=133','app.js','sun.png','small.png','app.webmanifest'].map(x=>new URL(x,self.registration.scope).href)
 self.oninstall=e=>e.waitUntil(caches.open(key).then(c=>c.addAll(files.map(f=>new Request(f,{cache:"reload"})))))
 self.addEventListener('install',event=>event.waitUntil(self.skipWaiting()))
-self.onactivate=e=>e.waitUntil(caches.delete("sulis-v131-"+self.registration.scope))
+self.onactivate=e=>e.waitUntil(caches.delete("sulis-v132-"+self.registration.scope))
 self.onfetch=e=>{if(files.includes(e.request.url))e.respondWith(caches.open(key).then(async c=>await c.match(e.request)||fetch(e.request)))}
