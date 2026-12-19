@@ -225,7 +225,7 @@ function settings(){
  await request('/auth/v1/logout',{},'POST',session.access_token)
  localStorage.removeItem(key+'-before11');localStorage.removeItem(key+'-before12');localStorage.removeItem(key);setSession(null)
  }):'<p>本机试用区与账号隔离。登录前请先导出，登录后导入。仅在个人设备保存数据。</p>'+btn('登录',()=>auth(false),'active')+btn('注册',()=>auth(true)))+
- card('数据管理 · V1.2',(localStorage.getItem(key+'-before12')?btn('导出首次修改前快照',()=>backup(JSON.parse(localStorage.getItem(key+'-before12')).rows)):'')+btn('导出备份',()=>backup())+btn('导入 / 恢复',imports)+btn('清空记录',()=>{if(prompt('会同步清空当前空间。请输入「清空」')==='清空')save([])}))
+ card('数据管理 · V1.2.1',(localStorage.getItem(key+'-before12')?btn('导出首次修改前快照',()=>backup(JSON.parse(localStorage.getItem(key+'-before12')).rows)):'')+btn('导出备份',()=>backup())+btn('导入 / 恢复',imports)+btn('清空记录',()=>{if(prompt('会同步清空当前空间。请输入「清空」')==='清空')save([])}))
 }
 document.onclick=async e=>{let b=e.target.closest('[data-i]');if(b)try{await actions[b.dataset.i]()}catch(err){alert(err.message)}}
 document.body.classList.toggle('dark',localStorage.mode?localStorage.mode==='dark':matchMedia('(prefers-color-scheme: dark)').matches)
@@ -373,6 +373,16 @@ function movePeriod(n){
  else{d.setUTCDate(1);d.setUTCMonth(d.getUTCMonth()+(span==='年'?12:1)*n);lifeDay=d.toISOString().slice(0,10)}
  render()
 }
+function waterPanel(h){
+ if(!h)return ''
+ const events=water(db.rows,today()),ml=sum(events,'ml'),goal=h.goal||2000
+ const level=64*Math.min(1,ml/goal),n=Math.min(24,Math.ceil(goal/200))
+ const glass='<svg viewBox="0 0 90 96" aria-hidden="true"><defs><clipPath id="cup"><path d="M13 13H77L69 81Q45 91 21 81Z"/></clipPath></defs><g clip-path="url(#cup)"><rect width="90" height="96" fill="#92d4f9" opacity=".16"/><path d="M0 '+(86-level)+'q22 -6 45 0t45 0v90H0Z" fill="#69bfed" opacity=".8"/><path d="M23 25L28 66" stroke="white" stroke-width="4" stroke-linecap="round" opacity=".8"/></g><path d="M13 13L21 81Q45 91 69 81L77 13" stroke="#73b5dc" stroke-width="2" fill="none"/><ellipse cx="45" cy="13" rx="32" ry="6" stroke="#73b5dc" stroke-width="2" fill="#bce4f6" fill-opacity=".35"/></svg>'
+ return '<section class=waterbox>'+btn(glass+'<span>＋ 200 ml</span>',()=>quick(h),'cup')+
+ '<div><div class=row><b>今日饮水</b>'+(ml?btn('↶ 撤销',()=>{let r=drink(db.rows,true,crypto.randomUUID());if(r)put(r)},'undo'):'')+'</div>'+
+ '<strong>'+ml+'</strong> <small>ml / '+goal+' ml</small><div class=beads>'+Array.from({length:n},(_,i)=>'<i class="'+(ml>=Math.min(goal,(i+1)*(n===24&&goal>4800?goal/n:200))?'lit':'')+'"></i>').join('')+'</div>'+
+ btn('饮水明细',()=>drinkDay(today()))+btn('设置目标',()=>configure(h))+'</div></section>'
+}
 function life(){
  const hs=models(db.rows),visible=hs.filter(x=>!x.hidden)
  const start=span==='周'?monday(lifeDay):span==='月'?lifeDay.slice(0,7)+'-01':lifeDay.slice(0,4)+'-01-01'
@@ -381,7 +391,7 @@ function life(){
  let dates=[]
  for(let d=start;d<end;d=shift(d,1))dates.push(d)
  let label=span==='周'?start+' — '+shift(end,-1).slice(5):start.slice(0,span==='年'?4:7)
- return '<h1>生活足迹</h1><div class="row selector">'+['周','月','年'].map(t=>btn(t,()=>{span=t;render()},span===t?'active':'')).join('')+btn('今天',()=>{lifeDay=today();render()})+btn('健康记录',()=>go('健康'))+'</div><div class="row selector">'+btn('‹',()=>movePeriod(-1))+label+btn('›',()=>movePeriod(1))+'</div>'+
+ return waterPanel(visible.find(h=>h.id==='water'))+'<h1>生活足迹</h1><div class="row selector">'+['周','月','年'].map(t=>btn(t,()=>{span=t;render()},span===t?'active':'')).join('')+btn('今天',()=>{lifeDay=today();render()})+btn('健康记录',()=>go('健康'))+'</div><div class="row selector">'+btn('‹',()=>movePeriod(-1))+label+btn('›',()=>movePeriod(1))+'</div>'+
  visible.map(h=>{
  let value=values(db.rows,h),w=h.id==='water',v=w&&water(db.rows,today()).length?sum(water(db.rows,today()),'ml')+'ml':value(today()),goal=h.goal?' · 目标 '+h.goal+esc(h.unit):''
  let dots='<div class="dots '+(span==='年'?'year':'')+'" style="--tone:'+h.color+'">'+(span==='年'?'':Array.from(daysOf,x=>'<small>'+x+'</small>').join(''))+'<i></i>'.repeat(weekIndex(start))+dates.map(d=>{
@@ -390,7 +400,7 @@ function life(){
  let desc=d+' '+(v||'未记录')
  return btn('<span aria-label="'+esc(desc)+'" title="'+esc(desc)+'">'+(span==='年'?'':+d.slice(-2))+'</span>',()=>detail(h,d),(v?'solid ':'')+(d===today()?'current':''))
  }).join('')+'</div>'
- return card('<div class=row><strong>'+esc(h.title)+'</strong>'+btn('管理',()=>configure(h))+'</div>','<small>今天 '+esc(v)+goal+'</small>'+dots+'<div class=row>'+btn(w?'＋ 200 ml':v?'查看今天':'快速打卡',()=>quick(h),'active')+(w?btn('撤销',()=>{let r=drink(db.rows,true,crypto.randomUUID());if(r)put(r)}):'')+btn(w?'饮水明细':'详细记录',()=>detail(h,today()))+'</div>','life')
+ return card('<div class=row><strong>'+esc(h.title)+'</strong>'+btn('管理',()=>configure(h))+'</div>','<small>今天 '+esc(v)+goal+'</small>'+dots+(w?'':'<div class=row>'+btn(v?'查看今天':'快速打卡',()=>quick(h),'active')+btn('详细记录',()=>detail(h,today()))+'</div>'),'life')
  }).join('')+btn('＋ 新增习惯',()=>configure())+hs.filter(x=>x.hidden).map(h=>btn('已隐藏 · '+esc(h.title),()=>configure(h))).join('')+
  (hs.some(x=>x.id==='water')?'':btn('恢复饮水',()=>save(db.rows.filter(x=>x.id!=='cfg:water'))))
 }
@@ -404,7 +414,7 @@ function widgetPrefs(){
  })
 }
 function widgetHelp(){
- return card('iPhone 小组件',btn('选择生活足迹展示项',widgetPrefs)+btn('复制 Scriptable 脚本',async()=>{let r=await fetch('./Sulis.js');if(!r.ok)throw Error('请联网后重试');let code=await r.text();if(!code.includes('Script.complete()'))throw Error('脚本不可用');try{await navigator.clipboard.writeText(code);alert('已复制，粘贴至 Scriptable 新脚本')}catch{modal('全选并复制',[['code','脚本',code,'area']],()=>{})}})+'<p>安装 Scriptable，复制 <a href="./Sulis.js" target="_blank" rel="noopener">组件脚本</a> 建立 Sulis 脚本并运行登录。主屏幕添加两个 Scriptable 小组件，分别选中号和小号，长按编辑，Script 都选 Sulis。</p><small>使用同一账号。小号点开 Scriptable 选择记录或撤销。系统决定刷新时间。</small>')
+ return card('iPhone 小组件',btn('选择生活足迹展示项',widgetPrefs)+btn('复制 Scriptable 脚本',async()=>{let r=await fetch('./Sulis.js?v=121');if(!r.ok)throw Error('请联网后重试');let code=await r.text();if(!code.includes('Script.complete()'))throw Error('脚本不可用');try{await navigator.clipboard.writeText(code);alert('已复制，粘贴至 Scriptable 新脚本')}catch{modal('全选并复制',[['code','脚本',code,'area']],()=>{})}})+'<p>安装 Scriptable，复制 <a href="./Sulis.js?v=121" target="_blank" rel="noopener">组件脚本</a> 建立 Sulis 脚本并运行登录。主屏幕添加两个 Scriptable 小组件，分别选中号和小号，长按编辑，Script 都选 Sulis。</p><small>使用同一账号。两个组件仅展示，饮水请在习惯页顶部记录。系统决定刷新时间。</small>')
 }
 let lastDay=today()
 function pulse(){

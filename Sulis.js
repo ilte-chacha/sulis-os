@@ -33,14 +33,6 @@ function water(rows,date){
  let voided=new Set(rows.filter(x=>x.type==='撤销饮水').map(x=>x.ref))
  return rows.filter(x=>x.type==='饮水'&&x.date===date&&!voided.has(x.id)).sort((a,b)=>a.time.localeCompare(b.time)||a.stamp-b.stamp)
 }
-function drink(rows,undo,id){
- const date=localDay(),stamp=Date.now(),time=clockCN()
- if(undo){
- let last=water(rows,date).sort((a,b)=>b.stamp-a.stamp)[0]
- return last?{type:'撤销饮水',title:'撤销饮水',id,date,ref:last.id,stamp}:null
- }
- return {type:'饮水',id,date,time,stamp,ml:200,title:'饮水'}
-}
 function values(rows,h){
  const map=new Map(),voided=new Set(rows.filter(x=>x.type==='撤销饮水').map(x=>x.ref))
  for(const r of rows){
@@ -62,7 +54,7 @@ function values(rows,h){
  }
 }
 
-// Scriptable · Sulis OS 1.2. A separate Supabase session is held in Keychain.
+// Scriptable · Sulis OS 1.2.1. A separate Supabase session is held in Keychain.
 const prefix='sulis.os.12.',today=localDay()
 const get=(k,d)=>Keychain.contains(prefix+k)?JSON.parse(Keychain.get(prefix+k)):d
 const set=(k,v)=>Keychain.set(prefix+k,JSON.stringify(v))
@@ -95,32 +87,14 @@ function cache(rows){
  const {photo,notes,...rest}=x;return x.type==="饮水"?x:rest})
  set('cache.'+session.user,filtered)
 }
-function union(rows,events){
- const ids=new Set(rows.map(r=>r.id))
- return rows.concat(events.filter(e=>!ids.has(e.id)))
-}
 async function refresh(){
  const uid=session.user
  if(session.exp<Date.now()/1000+120)await auth({refresh_token:session.refresh})
  if(uid!==session.user)throw Error('请重新登录')
- const path='/rest/v1/sulis_v1?owner=eq.'+uid
- for(let i=0;i<3;i++){
- let [row]=await api(path,'GET',null,session.access)
- let queue=get('pending.'+uid,[]),rows=union(row?row.records:[],queue)
- if(queue.length&&(!row||rows.length!==row.records.length)){
- const body={revision:row?row.revision+1:1,records:rows}
- const written=await api(row?path+'&revision=eq.'+row.revision:'/rest/v1/sulis_v1',row?'PATCH':'POST',body,session.access)
- if(!written.length)continue
- }
- cache(rows)
- if(queue.length)set('pending.'+uid,get('pending.'+uid,[]).filter(x=>!queue.some(y=>x.id===y.id)))
- return
- }
- throw Error('请稍后同步')
+ const [row]=await api('/rest/v1/sulis_v1?owner=eq.'+uid,'GET',null,session.access)
+ cache(row?row.records:[])
 }
-function local(){
- return union(get('cache.'+session.user,[]),get('pending.'+session.user,[]))
-}
+function local(){return get('cache.'+session.user,[])}
 function draw(rows,small){
  const dc=new DrawContext(),W=small?160:340,H=160
  dc.size=new Size(W,H);dc.opaque=false;dc.respectScreenScale=true
@@ -149,7 +123,7 @@ function draw(rows,small){
  }else{
  const ml=water(rows,today).reduce((n,x)=>n+x.ml,0),h=models(rows).find(x=>x.id==='water'),goal=h&&h.goal||2000
  const pct=Math.min(1,ml/goal),blue=dark?'71c7f3':'62b4e2'
- txt(13,10,110,'今日饮水',14,true);txt(128,9,22,'↶',16,false,true,muted)
+ txt(13,10,110,'今日饮水',14,true)
  function shape(points,fill){
  let p=new Path();p.move(new Point(...points[0]));for(let v of points.slice(1))p.addLine(new Point(...v));p.closeSubpath();dc.addPath(p)
  if(fill){dc.setFillColor(color(blue,.65));dc.fillPath()}else{dc.setStrokeColor(color(blue,.86));dc.setLineWidth(2);dc.strokePath()}
@@ -167,7 +141,7 @@ function draw(rows,small){
  widget.backgroundColor=color(dark?'2c251f':'fcf6e9')
  widget.backgroundImage=dc.getImage()
  widget.refreshAfterDate=new Date(Date.now()+15*60000)
- widget.url=URLScheme.forRunningScript()
+
  return widget
 }
 async function main(){
@@ -178,10 +152,10 @@ async function main(){
  if(!inApp){Script.setWidget(draw(local(),config.widgetFamily==='small'));return}
  let a=new Alert()
  a.title='今日饮水 · '+water(local(),today).reduce((n,r)=>n+r.ml,0)+' ml'
- a.message=online?'已同步':'正在使用本机缓存，联网后请再次运行'
- for(const s of ['记录 200 ml','撤销最近一次','预览生活足迹','预览今日饮水','重新登录','退出并清除缓存'])a.addAction(s)
+ a.message=get('pending.'+session.user,[]).length?'旧脚本尚有离线记录，先用旧版完成同步。':online?'已同步':'正在使用本机缓存，联网后请再次运行'
+ for(const s of ['预览生活足迹','预览今日饮水','重新登录','退出并清除缓存'])a.addAction(s)
  a.addCancelAction('关闭')
- let n=await a.presentSheet()
+ let n=await a.presentSheet();if(n>=0)n+=2
  if(n<0)return
  if(n===4){await login();return}
  if(n===5){
@@ -190,14 +164,7 @@ async function main(){
  }
  if(n===2)return await draw(local(),false).presentMedium()
  if(n===3)return await draw(local(),true).presentSmall()
- let e=drink(local(),n===1,UUID.string())
- if(!e)return
- let key='pending.'+session.user
- set(key,[...get(key,[]),e])
- try{await refresh();online=true}catch{online=false}
- let result=new Alert();result.title=water(local(),today).reduce((s,x)=>s+x.ml,0)+' ml'
- result.message=online?'已同步 · 桌面刷新由 iOS 调度':'已离线保存，联网后再运行同步'
- result.addAction('好');await result.presentAlert()
+
 }
 try{await main()}catch(e){if(inApp){const a=new Alert();a.title='未完成操作';a.message=String(e.message);a.addAction('好');await a.presentAlert()}}
 Script.complete()
