@@ -1,4 +1,4 @@
-// SULIS LIFE · CLEAR 2 · 中号透明版
+// SULIS LIFE · CLEAR 3 · 中号透明版
 const host='https://kenjutratwrpbuhnlnwu.supabase.co', apikey='sb_publishable_0K_DcFY45MroW__AhioNXw_UQ4PFOZL'
 
 const localDay=()=>new Date(Date.now()+28800000).toISOString().slice(0,10)
@@ -134,14 +134,7 @@ function lifeGlass(rows,dark,clear){
  text(18,y-7.4,75,cut(h.title,6),11.6,true)
  for(let i=0;i<=pos;i++){
  let x=cx(i),hit=v(plusDay(today,i-pos))
- if(hit){
- circle(x,y+.65,5.75,'363140',.13)
- circle(x,y,5.65,'ffffff',.84)
- circle(x,y,5.1,h.color)
- circle(x-1.35,y-1.8,1.55,'ffffff',.34)
- }else{
- circle(x,y,4.3,ink,.19)
- }
+ circle(x,y,hit?4.5:3.6,ink,hit ? .96:.18)
  }
  text(269,y-7,57,cut(v(today),7),11,true,'right')
  })
@@ -160,7 +153,7 @@ async function main(){
  }
  const fm=FileManager.local(),file=fm.joinPath(fm.documentsDirectory(),'SulisLife-background.png')
  if(inApp){
- const a=new Alert();a.title='生活足迹 · 透明版'
+ const a=new Alert();a.title='生活足迹 · 单色透明版 3'
  a.message=clear?'系统支持透明。桌面参数留空即可。':'系统未启用透明。选一张相同壁纸的空白主屏幕截图，按当前中间位置自动裁切。仅保存到本机。'
  a.addAction('预览');a.addAction('选择空白桌面截图 · 中间位置');a.addAction('选择已裁好的横向壁纸');a.addAction('清除本机壁纸');a.addCancelAction('取消')
  const n=await a.presentSheet()
