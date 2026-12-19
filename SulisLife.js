@@ -1,4 +1,4 @@
-// SULIS LIFE · CLEAR 4 · 中号透明版
+// SULIS LIFE · CLEAR 5 · 中号透明版
 const host='https://kenjutratwrpbuhnlnwu.supabase.co', apikey='sb_publishable_0K_DcFY45MroW__AhioNXw_UQ4PFOZL'
 
 const localDay=()=>new Date(Date.now()+28800000).toISOString().slice(0,10)
@@ -107,9 +107,9 @@ async function records(){
  if(get('auth',{})?.user!==uid)return []
  return union(get('cache.'+uid,[]),get('pending.'+uid,[]))
 }
-function lifeGlass(rows,dark,clear){
+function lifeGlass(rows,dark,compact){
  const d=new DrawContext()
- d.size=new Size(344,164);d.opaque=false;d.respectScreenScale=true
+ d.size=new Size(344,compact?120:164);d.opaque=false;d.respectScreenScale=true
  const ink=dark?'fffaf3':'322e35',sub=dark?'e6dfdc':'605561'
  function fill(c,a){d.setFillColor(new Color(c.replace('#',''),a))}
  function rect(x,y,w,h,c,a=1){fill(c,a);d.fillRect(new Rect(x,y,w,h))}
@@ -126,14 +126,16 @@ function lifeGlass(rows,dark,clear){
  }
  const pos=weekIndex(today),cx=i=>105+i*25
  const px=cx(pos)
- rect(px-6,45,12,1,ink,.85)
+ rect(px-6,compact?19:45,12,1,ink,.85)
+ if(!compact){
  text(18,10,180,cached?'SULIS  ·  离线缓存':'S U L I S   ·   M Y  L I F E',8.5,true,'left',sub)
  text(247,9,79,today.slice(5).replace('-',' / '),10,true,'right',sub)
- text(17,28,77,'生活足迹',16,true)
- for(let i=0;i<7;i++)text(cx(i)-10,31,20,'一二三四五六日'[i],10,i===pos,'center',i===pos?ink:sub)
+ }
+ text(17,compact?1:28,77,'生活足迹',16,true)
+ for(let i=0;i<7;i++)text(cx(i)-10,compact?4:31,20,'一二三四五六日'[i],10,i===pos,'center',i===pos?ink:sub)
  const habits=chosen(rows)
  habits.forEach((h,j)=>{
- let v=values(rows,h),y=habits.length===4?63+j*26:59+j*21.1
+ let v=values(rows,h),y=compact?(habits.length<=4?33+j*23:30+j*19):(habits.length===4?63+j*26:59+j*21.1)
  const cut=(s,n)=>Array.from(s).length>n?Array.from(s).slice(0,n-1).join('')+'…':s
  text(18,y-7.4,75,cut(h.title,6),11.6,true)
  for(let i=0;i<=pos;i++){
@@ -161,7 +163,7 @@ async function main(){
  }
  const fm=FileManager.local(),file=fm.joinPath(fm.documentsDirectory(),'SulisLife-background.png')
  if(inApp){
- const a=new Alert();a.title='生活足迹 · 一键打卡版 4'
+ const a=new Alert();a.title='生活足迹 · 紧凑版 5'
  a.message=clear?'系统支持透明。桌面参数留空即可。':'系统未启用透明。选一张相同壁纸的空白主屏幕截图，按当前中间位置自动裁切。仅保存到本机。'
  a.addAction('预览');a.addAction('选择空白桌面截图 · 中间位置');a.addAction('选择已裁好的横向壁纸');a.addAction('清除本机壁纸');a.addCancelAction('取消')
  const n=await a.presentSheet()
@@ -183,13 +185,32 @@ async function main(){
  }
  const dark=param!=='darktext'
  w.setPadding(0,0,0,0)
- const image=w.addImage(lifeGlass(rows,dark,clear))
+ const compact=v[0]>=17&&typeof w.addStack==='function'&&typeof w.addRefreshButton==='function'&&param!=='minimal'
+ if(compact){
+ w.spacing=0
+ const top=w.addStack()
+ top.layoutHorizontally()
+ top.centerAlignContent()
+ top.setPadding(3,18,0,17)
+ const label=top.addText(cached?'SULIS · 离线缓存':'S U L I S  ·  M Y  L I F E')
+ label.font=Font.boldSystemFont(9)
+ label.textColor=new Color(dark?'fffaf3':'322e35',.86)
+ top.addSpacer()
+ const date=top.addText(today.slice(5).replace('-',' / '))
+ date.font=Font.boldSystemFont(11)
+ date.textColor=label.textColor
+ top.addSpacer(9)
+ const control=top.addStack()
+ control.size=new Size(26,26)
+ control.centerAlignContent()
+ if(typeof control.addRefreshButton==='function')control.addRefreshButton('↻')
+ else top.addRefreshButton('↻')
+ }
+ const image=w.addImage(lifeGlass(rows,dark,compact))
+ image.centerAlignImage?.()
  image.applyFittingContentMode()
  image.resizable=true
  w.refreshAfterDate=new Date(Date.now()+300000)
- if(v[0]>=17&&typeof w.addRefreshButton==='function'&&param!=='minimal'){
- try{w.addRefreshButton('↻')}catch{}
- }
  if(inApp)await w.presentMedium()
  else Script.setWidget(w)
 }
