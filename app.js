@@ -231,7 +231,7 @@ function settings(){
  await request('/auth/v1/logout',{},'POST',session.access_token)
  localStorage.removeItem(key+'-before11');localStorage.removeItem(key+'-before12');localStorage.removeItem(key);setSession(null)
  }):'<p>本机试用区与账号隔离。登录前请先导出，登录后导入。仅在个人设备保存数据。</p>'+btn('登录',()=>auth(false),'active')+btn('注册',()=>auth(true)))+
- card('数据管理 · V1.3.3',(localStorage.getItem(key+'-before12')?btn('导出首次修改前快照',()=>backup(JSON.parse(localStorage.getItem(key+'-before12')).rows)):'')+btn('导出备份',()=>backup())+btn('导入 / 恢复',imports)+btn('清空记录',()=>{if(prompt('会同步清空当前空间。请输入「清空」')==='清空')save([])}))
+ card('数据管理 · V1.3.4',(localStorage.getItem(key+'-before12')?btn('导出首次修改前快照',()=>backup(JSON.parse(localStorage.getItem(key+'-before12')).rows)):'')+btn('导出备份',()=>backup())+btn('导入 / 恢复',imports)+btn('清空记录',()=>{if(prompt('会同步清空当前空间。请输入「清空」')==='清空')save([])}))
 }
 document.onclick=async e=>{let b=e.target.closest('[data-i]');if(b)try{await actions[b.dataset.i]()}catch(err){alert(err.message)}}
 document.body.classList.toggle('dark',localStorage.mode?localStorage.mode==='dark':matchMedia('(prefers-color-scheme: dark)').matches)
@@ -441,7 +441,7 @@ function wordGoal(h){
  const n=Number(f.goal)
  if(!Number.isSafeInteger(n)||n<1)throw Error('请输入正整数')
  put(cfg({...h,goal:n,unit:'词'}))
- },h.goal?btn('清除目标',()=>{put(cfg({...h,goal:0}));dialog.close()}):'')
+ },h.goal?btn('清除目标',()=>{put(cfg({...h,goal:0}));dialog.close()},'clearGoal'):'')
 }
 function cycleCalendar(start=today().slice(0,7)+'-01'){
  const dt=new Date(start);dt.setUTCMonth(dt.getUTCMonth()+1)
@@ -469,8 +469,14 @@ const habitArt={
  cycle:'M16 2C14 8 6 15 6 20a10 10 0 0 0 20 0C26 15 18 8 16 2Z M11 20q0 4 4 5'
 }
 // USDA FoodData Central SR Legacy, per 100g: fibre, protein, fat, carbs, kcal, NDB.
-const foodTable=[["切达奶酪",0,22.87,33.31,3.37,403,1009],["全脂牛奶|牛奶",0,3.15,3.25,4.8,61,1077],["原味全脂酸奶|酸奶",0,3.47,3.25,4.66,61,1116],["生鸡蛋",0,12.56,9.51,0.72,143,1123],["水煮蛋|鸡蛋|煮鸡蛋",0,12.58,10.61,1.12,155,1129],["橄榄油",0,0,100,0,884,4053],["菜籽油",0,0,100,0,884,4582],["烤鸡胸肉|鸡胸肉|鸡胸",0,31.02,3.57,0,165,5064],["苹果",2.4,0.26,0.17,13.81,52,9003],["牛油果",6.7,2,14.66,8.53,160,9037],["香蕉",2.6,1.09,0.33,22.84,89,9040],["蓝莓",2.4,0.74,0.33,14.49,57,9050],["橙子",2.4,0.94,0.12,11.75,47,9200],["草莓",2,0.67,0.3,7.68,32,9316],["西瓜",0.4,0.61,0.15,7.55,30,9326],["水煮西兰花|西兰花",3.3,2.38,0.41,7.18,35,11091],["胡萝卜",2.8,0.93,0.24,9.58,41,11124],["熟甜玉米|玉米",2.4,3.41,1.5,20.98,96,11168],["黄瓜",0.5,0.65,0.11,3.63,15,11205],["白蘑菇",1,3.09,0.34,3.26,22,11260],["水煮土豆|土豆",1.8,1.71,0.1,20.01,86,11367],["菠菜",2.2,2.86,0.39,3.63,23,11457],["烤红薯|红薯",3.3,2.01,0.15,20.71,90,11508],["番茄|西红柿",1.2,0.88,0.2,3.89,18,11529],["杏仁",12.5,21.15,49.93,21.55,579,12061],["核桃",6.7,15.23,65.21,13.71,654,12155],["生三文鱼|三文鱼",0,19.84,6.34,0,142,15076],["熟虾|虾仁|虾",0,22.78,1.7,1.52,119,15151],["煮黑豆|黑豆",8.7,8.86,0.54,23.71,132,16015],["煮鹰嘴豆|鹰嘴豆",7.6,8.86,2.59,27.42,164,16057],["煮扁豆|扁豆",7.9,9.02,0.38,20.13,116,16070],["花生",8.5,25.8,49.24,16.13,567,16087],["嫩豆腐|豆腐",0.2,7.17,3.69,1.18,61,16127],["全麦面包",6,12.45,3.5,42.71,252,18075],["白糖",0,0,0,99.98,387,19335],["糙米饭",1.6,2.74,0.97,25.58,123,20037],["干燕麦|燕麦片|燕麦",10.6,16.89,6.9,66.27,389,20038],["白米饭|米饭",0.4,2.69,0.28,28.17,130,20045],["熟意面|意面",1.8,5.8,0.93,30.86,158,20121]]
+const foodTable=[["带皮烤鸭|烤鸭",0,18.99,28.35,0,337,5140],["小麦粉|面粉",2.7,10.33,.98,76.31,364,20081],["切达奶酪",0,22.87,33.31,3.37,403,1009],["全脂牛奶|牛奶",0,3.15,3.25,4.8,61,1077],["原味全脂酸奶|酸奶",0,3.47,3.25,4.66,61,1116],["生鸡蛋",0,12.56,9.51,0.72,143,1123],["水煮蛋|鸡蛋|煮鸡蛋",0,12.58,10.61,1.12,155,1129],["橄榄油",0,0,100,0,884,4053],["菜籽油",0,0,100,0,884,4582],["烤鸡胸肉|鸡胸肉|鸡胸",0,31.02,3.57,0,165,5064],["苹果",2.4,0.26,0.17,13.81,52,9003],["牛油果",6.7,2,14.66,8.53,160,9037],["香蕉",2.6,1.09,0.33,22.84,89,9040],["蓝莓",2.4,0.74,0.33,14.49,57,9050],["橙子",2.4,0.94,0.12,11.75,47,9200],["草莓",2,0.67,0.3,7.68,32,9316],["西瓜",0.4,0.61,0.15,7.55,30,9326],["水煮西兰花|西兰花",3.3,2.38,0.41,7.18,35,11091],["胡萝卜",2.8,0.93,0.24,9.58,41,11124],["熟甜玉米|玉米",2.4,3.41,1.5,20.98,96,11168],["黄瓜",0.5,0.65,0.11,3.63,15,11205],["白蘑菇",1,3.09,0.34,3.26,22,11260],["水煮土豆|土豆",1.8,1.71,0.1,20.01,86,11367],["菠菜",2.2,2.86,0.39,3.63,23,11457],["烤红薯|红薯",3.3,2.01,0.15,20.71,90,11508],["番茄|西红柿",1.2,0.88,0.2,3.89,18,11529],["杏仁",12.5,21.15,49.93,21.55,579,12061],["核桃",6.7,15.23,65.21,13.71,654,12155],["生三文鱼|三文鱼",0,19.84,6.34,0,142,15076],["熟虾|虾仁|虾",0,22.78,1.7,1.52,119,15151],["煮黑豆|黑豆",8.7,8.86,0.54,23.71,132,16015],["煮鹰嘴豆|鹰嘴豆",7.6,8.86,2.59,27.42,164,16057],["煮扁豆|扁豆",7.9,9.02,0.38,20.13,116,16070],["花生",8.5,25.8,49.24,16.13,567,16087],["嫩豆腐|豆腐",0.2,7.17,3.69,1.18,61,16127],["全麦面包",6,12.45,3.5,42.71,252,18075],["白糖",0,0,0,99.98,387,19335],["糙米饭",1.6,2.74,0.97,25.58,123,20037],["干燕麦|燕麦片|燕麦",10.6,16.89,6.9,66.27,389,20038],["白米饭|米饭",0.4,2.69,0.28,28.17,130,20045],["熟意面|意面",1.8,5.8,0.93,30.86,158,20121]]
 const dishes={
+ '米粥':['plain white rice porridge in a bowl','米饭70克'],
+ '当季蔬菜':['cooked mixed green vegetables','西兰花60克,菠菜40克,菜籽油3克'],
+ '烤鸭包':['steamed buns filled with roast duck','面粉25克,烤鸭15克,黄瓜5克'],
+ '烤鸭卷':['peking duck pancake rolls','面粉15克,烤鸭15克,黄瓜5克'],
+ '炒青菜':['stir fried leafy greens','菠菜120克,菜籽油5克'],
+ '白米饭':['plain steamed rice in a bowl','米饭150克'],
  '番茄炒蛋':['scrambled eggs with tomatoes','番茄150克,鸡蛋100克,菜籽油8克'],
  '蛋炒饭':['egg fried rice','米饭200克,鸡蛋50克,菜籽油10克'],
  '鸡胸肉沙拉':['chicken salad','鸡胸肉100克,黄瓜80克,番茄80克,橄榄油5克'],
@@ -485,9 +491,20 @@ const dishes={
 function estimateDiet(input){
  const assumptions=[]
  input=input.split(/[，,、；;\n]+/).map(raw=>{
- const name=raw.trim().replace(/西红柿|番茄/g,'番茄').replace('炒鸡蛋','炒蛋').replace(/^(半份|小份|大份|一份|一碗|一个)/,'').replace(/(半份|小份|大份|一份|1份)$/,'')
- if(!Object.hasOwn(dishes,name))return raw
- const scale=raw.includes('半份')?.5:raw.includes('小份')?.75:raw.includes('大份')?1.5:1
+ const clean=raw.replace(/\s/g,'').replace('西红柿','番茄').replace('炒鸡蛋','炒蛋').replace(/^(白粥|大米粥|白米粥|稀饭)|白米粥|白粥|稀饭/,'米粥').replace(/时蔬|当季青菜|蔬菜(?!沙拉)/,m=>m==='蔬菜'?'蔬菜':'当季蔬菜')
+ const match=clean.match(/^(半|小|大|一|二|两|三|四|五|六|七|八|九|十|\d+(?:\.\d+)?)(份|碗|个|只|杯|片|根|盘|块)(.+)$/)||clean.match(/^(.+?)(半|小|大|一|二|两|三|四|五|六|七|八|九|十|\d+(?:\.\d+)?)(份|碗|个|只|杯|片|根|盘|块)$/)
+ const prefix=match&&/^(份|碗|个|只|杯|片|根|盘|块)$/.test(match[2])
+ const name=match?match[prefix?3:1]:clean
+ const q=match?match[prefix?1:2]:'一'
+ const scale=({半:.5,小:.75,大:1.5,两:2})[q]??(Number(q)||'零一二三四五六七八九十'.indexOf(q))
+ if(!(scale>0&&scale<=50))return raw
+ if(!Object.hasOwn(dishes,name)){
+ const row=foodTable.find(x=>x[0].split('|').includes(name))
+ if(!row)return raw
+ const g=({'菜籽油':5,'橄榄油':5,'白糖':5,'杏仁':15,'核桃':15,'花生':15,'干燕麦':40,'糙米饭':150,'生鸡蛋':50,'水煮蛋':50,'小麦粉':50})[row[0].split('|')[0]]||100
+ assumptions.push(row[0].split('|')[0]+' × '+scale)
+ return name+Number((scale*g).toFixed(2))+'克'
+ }
  assumptions.push(name+' × '+scale)
  return dishes[name][1].replace(/\d+/g,n=>Number(n)*scale)
  }).join(',')
@@ -508,20 +525,26 @@ function dietForm(h,date=today()){
  modal('饮食 · '+date,[['notes','菜名或食材，逗号或换行分隔',old?.notes||'','area']],f=>{
  if(!f.notes.trim())throw Error('请填写饮食记录')
  put({type:'足迹',id,hid:'diet',date,title:h.title,value:'✓',notes:f.notes.trim()})
- },'<label>拍照或选图 · 本机识别（模型约 150 MB，建议 Wi-Fi）<input type=file accept="image/*" id=mealPhoto></label><div id=guesses aria-live=polite></div><div id="nutrition"></div><details><summary>支持的食物与份量</summary><small>鸡蛋按每个 50g，米饭按每碗 150g。可直接填 '+Object.keys(dishes).join('、')+'。可加半份、小份或大份（0.5、0.75、1.5 倍），其他食材请填克数。未注明的蔬果按生重，调味和烹调油需另记。</small><p>'+foodTable.map(x=>x[0].split('|')[0]).join('、')+'</p><a target="_blank" rel="noreferrer" href="https://fdc.nal.usda.gov/download-datasets/">USDA SR Legacy · 2018</a></details><div class=row>'+btn('‹ 前一天',()=>navigate(shift(date,-1)))+(date<today()?btn('后一天 ›',()=>navigate(shift(date,1))):'')+(old?btn('删除当天饮食',()=>{if(confirm('删除当天饮食？')){save(db.rows.filter(x=>x.id!==id));dialog.close()}}):'')+'</div>')
- const input=form.elements.notes
+ },'<div id="nutrition"></div><details><summary>支持的食物与份量</summary><small>米粥按每碗含熟饭70g，时蔬按混合蔬菜，烤鸭包按小包估算。鸡蛋按每个 50g，米饭按每碗 150g。可直接填 '+Object.keys(dishes).join('、')+'。可加半份、小份或大份（0.5、0.75、1.5 倍），其他食材请填克数。未注明的蔬果按生重，调味和烹调油需另记。</small><p>'+foodTable.map(x=>x[0].split('|')[0]).join('、')+'</p><a target="_blank" rel="noreferrer" href="https://fdc.nal.usda.gov/download-datasets/">USDA SR Legacy · 2018</a></details><div class=row>'+btn('‹ 前一天',()=>navigate(shift(date,-1)))+(date<today()?btn('后一天 ›',()=>navigate(shift(date,1))):'')+(old?btn('删除当天饮食',()=>{if(confirm('删除当天饮食？')){save(db.rows.filter(x=>x.id!==id));dialog.close()}}):'')+'</div>')
+ const input=form.elements.notes;input.blur()
  input.placeholder='番茄炒蛋，半份米饭，苹果'
- $('#mealPhoto').onchange=e=>guessMeal(e.target,input,$('#guesses'))
+ input.parentElement.insertAdjacentHTML('beforebegin','<div class=photoBar><label>拍照识别<input type=file accept="image/*" capture="environment" id=mealCamera></label><label>从相册选<input type=file accept="image/*" id=mealPhoto></label></div><small>本机识别 · 首次约 150 MB，建议用 Wi-Fi</small><div id=guesses aria-live=polite></div>')
+ for(const field of form.querySelectorAll('.photoBar input'))field.onchange=async()=>{
+ const fields=form.querySelectorAll('.photoBar input')
+ fields.forEach(x=>x.disabled=true)
+ try{await guessMeal(field,input,$('#guesses'))}finally{fields.forEach(x=>x.disabled=false)}
+ }
+ dialog.scrollTop=0
  function preview(){
  const {items,miss,totals:t,assumptions}=estimateDiet(input.value)
  const tips=[]
- if(!miss.length&&items.length){
+ if(items.length){
  tips.push(items.some(x=>/鸡胸|奶|虾|鱼|蛋/.test(x))?'糙米饭配豆腐和西兰花':'鸡蛋全麦三明治配番茄')
  if(t[0]===0)tips.push('搭配西兰花、鹰嘴豆或全谷物增加膳食纤维')
  if(!items.some(x=>/蛋|鸡胸|奶|虾|鱼|豆/.test(x)))tips.push('可搭配鸡蛋、豆腐或鱼作为蛋白质来源')
  if(!items.some(x=>/油|核桃|杏仁|花生|三文鱼/.test(x)))tips.push('可以少量坚果补充不饱和脂肪')
  }
- $('#nutrition').innerHTML=(assumptions.length?'<p>按常见份量粗估 · '+assumptions.join('、')+'。可在菜名前加「半份」或「大份」调整。</p>':'')+(miss.length?'<p><b>未计入估算</b> '+esc(miss.join('、'))+'。请核对名称和克数，混合菜可拆成食材。</p>':'')+(items.length?'<small>'+items.join(' · ')+'</small><h3>已识别食物合计 · 约 '+Math.round(t[4])+' 千卡</h3><div class=nutri>'+['膳食纤维','蛋白质','脂肪','碳水'].map((s,i)=>'<div><small>'+s+'</small><br><b>'+t[i].toFixed(1)+' g</b></div>').join('')+'</div>'+(tips.length?'<p>下一餐可选 · '+tips.join('；')+'</p>':'')+'<small>按食材平均值粗估。搭配建议只参考已填食物，不代表全天缺乏或个人需求。</small>':'')
+ $('#nutrition').innerHTML=(assumptions.length?'<p>按常见份量粗估 · '+assumptions.join('、')+'。可在菜名前加「半份」或「大份」调整。</p>':'')+(miss.length?'<p><b>未计入估算</b> '+esc(miss.join('、'))+'。暂不支持这些写法，可拆成常见食材。</p>':'')+(items.length?'<small>'+items.join(' · ')+'</small><h3>已识别食物合计 · 约 '+Math.round(t[4])+' 千卡</h3><div class=nutri>'+['膳食纤维','蛋白质','脂肪','碳水'].map((s,i)=>'<div><small>'+s+'</small><br><b>'+t[i].toFixed(1)+' g</b></div>').join('')+'</div>'+(tips.length?'<p>下一餐可选 · '+tips.join('；')+'</p>':'')+'<small>按食材平均值粗估。搭配建议只参考已填食物，不代表全天缺乏或个人需求。</small>':'')
  }
  input.oninput=preview;preview()
 }
