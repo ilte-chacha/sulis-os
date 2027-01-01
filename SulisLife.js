@@ -1,3 +1,4 @@
+// 暖灰彩色 1.4
 // SULIS LIFE · CLEAR 7 · 中号透明版
 const host='https://kenjutratwrpbuhnlnwu.supabase.co', apikey='sb_publishable_0K_DcFY45MroW__AhioNXw_UQ4PFOZL'
 
@@ -10,13 +11,13 @@ const bases=[
  ['diet','饮食','#91b498','打卡',''],
  ['meals','规律饮食','#ed998f','打卡','餐'],
  ['water','饮水','#75bfe6','数值','ml'],
- ['sleep','睡眠','#e5b651','数值','h']]
-const aliases=[['不背单词'],[],['规律饮食','三餐','吃早餐','吃午餐','吃晚餐'],['饮水','喝水','起床喝水','下午喝水'],['睡眠','准备睡觉']]
-const simpleHabit=h=>['words','diet','sleep'].includes(h.id)
+ ['sleep','睡眠','#e5b651','数值','h'],['sport','运动','#72af97','打卡','']]
+const aliases=[['不背单词'],[],['规律饮食','三餐','吃早餐','吃午餐','吃晚餐'],['饮水','喝水','起床喝水','下午喝水'],['睡眠','准备睡觉'],['运动','轻量运动']]
+const simpleHabit=h=>['words','diet','sleep','sport'].includes(h.id)
 function models(rows){
  let items=bases.map(([id,title,color,mode,unit],order)=>({id,title,color,mode,unit,order,goal:id==='water'?2000:0,legacy:[]}))
  for(let h of rows.filter(r=>r.type==='习惯')){
-  if(['运动','轻量运动'].includes(h.title))continue
+  
  let i=aliases.findIndex(names=>names.includes(h.title))
   if(i>=0)items[i].legacy.push(h.id)
   else items.push({id:'legacy-'+h.id,title:h.title,color:'#b09a81',mode:'打卡',unit:'',order:items.length,legacy:[h.id]})
@@ -26,11 +27,11 @@ function models(rows){
   if(!h){h={id:x.id.slice(4),legacy:[]};items.push(h)}
   Object.assign(h,{title:x.title,color:x.color,mode:x.mode,unit:x.unit,goal:x.goal,order:x.order,hidden:x.hidden,removed:x.removed})
  }
- return items.filter(h=>!h.removed&&h.id!=='meals'&&h.id!=='sport').sort((a,b)=>a.order-b.order).map((h,order)=>({...h,order}))
+ return items.filter(h=>!h.removed&&h.id!=='meals').sort((a,b)=>a.order-b.order).map((h,order)=>({...h,order}))
 }
 function chosen(rows){
  let hs=models(rows).filter(x=>!x.hidden),ids=(rows.find(r=>r.id==='life-widget')||{}).ids||[]
- return [...new Set([...ids.map(id=>id==='sport'?'diet':id),...hs.map(h=>h.id)])].map(id=>hs.find(h=>h.id===id)).filter(Boolean).slice(0,5)
+ return [...new Set([...ids,...hs.map(h=>h.id)])].map(id=>hs.find(h=>h.id===id)).filter(Boolean).slice(0,5)
 }
 function water(rows,date){
  let voided=new Set(rows.filter(x=>x.type==='撤销饮水').map(x=>x.ref))
@@ -141,9 +142,11 @@ function lifeGlass(rows,dark,compact){
  text(18,y-7.4,75,cut(h.title,6),11.6,true)
  for(let i=0;i<7;i++){
  let x=cx(i),hit=i<=pos&&v(plusDay(today,i-pos))
- circle(x,y,hit?4.5:3.6,ink,hit ? .96:.18)
+ circle(x,y,hit?4.5:3.6,hit?(dark?'b4d9ca':'345d54'):ink,hit ? .96:.18)
  }
- if(v(today)==='✓'){
+ const label=rows.find(r=>r.id==='life-widget')?.labels?.[h.id]
+ if(label)text(269,y-7,57,cut(String(label),5),11,true,'right')
+ else if(v(today)==='✓'){
  const tick=new Path()
  tick.move(new Point(313,y));tick.addLine(new Point(317,y+4));tick.addLine(new Point(325,y-5))
  d.addPath(tick);d.setStrokeColor(new Color(ink));d.setLineWidth(2.2);d.strokePath()
@@ -158,13 +161,14 @@ async function main(){
  const rows=await records()
  const param=String(args.widgetParameter||'').trim().toLowerCase()
  const v=Device.systemVersion().split('.').map(Number)
+ const dark=param!=='darktext'
  let clear=false
  if(param!=='wall'&&(v[0]>27||v[0]===27&&v[1]>=2)){
  try{if(typeof w.backgroundStyle==='string'){w.backgroundStyle='transparent';clear=w.backgroundStyle==='transparent'}}catch{}
  }
  const fm=FileManager.local(),file=fm.joinPath(fm.documentsDirectory(),'SulisLife-background.png')
  if(inApp){
- const a=new Alert();a.title='生活足迹 · 饮食版 6'
+ const a=new Alert();a.title='生活足迹 · 1.4'
  a.message=clear?'系统支持透明。桌面参数留空即可。':'系统未启用透明。选一张相同壁纸的空白主屏幕截图，按当前中间位置自动裁切。仅保存到本机。'
  a.addAction('预览');a.addAction('选择空白桌面截图 · 中间位置');a.addAction('选择已裁好的横向壁纸');a.addAction('清除本机壁纸');a.addCancelAction('取消')
  const n=await a.presentSheet()
@@ -182,9 +186,9 @@ async function main(){
  }
  if(!clear){
  if(fm.fileExists(file))w.backgroundImage=fm.readImage(file)
- else w.backgroundColor=new Color('494443')
+ else w.backgroundColor=new Color(dark?'292826':'f2efe9')
  }
- const dark=param!=='darktext'
+
  w.setPadding(0,0,0,0)
  const compact=false
  if(compact){

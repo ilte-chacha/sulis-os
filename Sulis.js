@@ -1,3 +1,4 @@
+// 暖灰彩色 1.4
 const host='https://kenjutratwrpbuhnlnwu.supabase.co', apikey='sb_publishable_0K_DcFY45MroW__AhioNXw_UQ4PFOZL'
 
 const localDay=()=>new Date(Date.now()+28800000).toISOString().slice(0,10)
@@ -9,8 +10,8 @@ const bases=[
  ['sport','运动','#91b498','数值','min'],
  ['meals','规律饮食','#ed998f','打卡','餐'],
  ['water','饮水','#75bfe6','数值','ml'],
- ['sleep','睡眠','#e5b651','数值','h']]
-const aliases=[['不背单词'],['运动','轻量运动'],['规律饮食','三餐','吃早餐','吃午餐','吃晚餐'],['饮水','喝水','起床喝水','下午喝水'],['睡眠','准备睡觉']]
+ ['sleep','睡眠','#e5b651','数值','h'],['sport','运动','#72af97','打卡','']]
+const aliases=[['不背单词'],['运动','轻量运动'],['规律饮食','三餐','吃早餐','吃午餐','吃晚餐'],['饮水','喝水','起床喝水','下午喝水'],['睡眠','准备睡觉'],['运动','轻量运动']]
 function models(rows){
  let items=bases.map(([id,title,color,mode,unit],order)=>({id,title,color,mode,unit,order,goal:id==='water'?2000:0,legacy:[]}))
  for(let h of rows.filter(r=>r.type==='习惯')){
@@ -133,7 +134,7 @@ async function tap(token){
 function draw(rows,small){
  const dc=new DrawContext(),W=small?160:340,H=160
  dc.size=new Size(W,H);dc.opaque=false;dc.respectScreenScale=true
- const dark=Device.isUsingDarkAppearance(),ink=dark?'f4e9d9':'473c33',muted=dark?'d3b998':'896d52'
+ const dark=Device.isUsingDarkAppearance(),ink=dark?'f4e9d9':'25445b',muted=dark?'d3b998':'896d52'
  const color=(s,alpha=1)=>new Color(s.replace('#',''),alpha)
  function txt(x,y,width,t,size,bold=false,center=false,c=ink){
  dc.setFont(bold?Font.boldSystemFont(size):Font.systemFont(size));dc.setTextColor(color(c))
@@ -159,21 +160,24 @@ function draw(rows,small){
  const ml=water(rows,today).reduce((n,x)=>n+x.ml,0),h=models(rows).find(x=>x.id==='water'),goal=h&&h.goal||2000
  const pct=Math.min(1,ml/goal),blue=dark?'71c7f3':'62b4e2'
  txt(13,10,110,'今日饮水',14,true)
- function shape(points,fill){
- let p=new Path();p.move(new Point(...points[0]));for(let v of points.slice(1))p.addLine(new Point(...v));p.closeSubpath();dc.addPath(p)
- if(fill){dc.setFillColor(color(blue,.65));dc.fillPath()}else{dc.setStrokeColor(color(blue,.86));dc.setLineWidth(2);dc.strokePath()}
+ function oval(x,y,w,h,c,a){dc.setFillColor(color(c,a));dc.fillEllipse(new Rect(x-w/2,y-h/2,w,h))}
+ oval(80,107,55,9,'315273',.14)
+ oval(80,103,46,8,'78a9cb',.65)
+ for(let y=39;y<=103;y++){
+ let r=31-(y-39)*.14,wet=ml&&y>=103-57*pct
+ dc.setFillColor(color(wet?blue:'92c9eb',wet ? .85 : .35));dc.fillRect(new Rect(80-r,y,2*r,1.1))
+ dc.setFillColor(color('6593b7',.7));dc.fillRect(new Rect(79-r,y,1.6,1));dc.fillRect(new Rect(79+r,y,1.6,1))
+ dc.setFillColor(color('ffffff',.35));dc.fillRect(new Rect(84-r,y,9,1))
  }
- let top=103-58*pct,dx=21+8*pct
- if(ml)shape([[80-dx,top],[80+dx,top],[101,103],[59,103]],true)
- shape([[48,39],[112,39],[103,106],[57,106]],false)
- dc.setStrokeColor(color(blue));dc.setLineWidth(1.5);dc.strokeEllipse(new Rect(48,35,64,8))
+ if(ml){oval(80,103,43,6,blue,.9);oval(80,103-57*pct,43+16*pct,7,'bceafa',1)}
+ oval(80,39,64,12,'649abf',1);oval(80,39,60,9,'fffafa',1);oval(80,40,56,6,'bce3f5',1)
  txt(4,113,152,ml+' ml',17,true,true)
  const n=Math.min(24,Math.ceil(goal/200))
  for(let i=0;i<n;i++)dot(80+(i-(n-1)/2)*Math.min(10,126/n),144,Math.min(3,53/n),blue,(n<=1?pct===1:n===Math.ceil(goal/200)?ml>=Math.min(goal,(i+1)*200):pct>=(i+1)/n)?1:.23)
  }
  const widget=new ListWidget()
  widget.setPadding(0,0,0,0)
- widget.backgroundColor=color(dark?'2c251f':'fcf6e9')
+ widget.backgroundColor=color(dark?'292826':'f1f7fa')
  widget.backgroundImage=dc.getImage()
  widget.refreshAfterDate=new Date(Date.now()+15*60000)
 

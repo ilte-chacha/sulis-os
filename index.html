@@ -1,4 +1,4 @@
-<!doctype html><html lang=zh-CN><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Sulis OS</title><link rel=manifest href=app.webmanifest><link rel=apple-touch-icon href=sun.png>
+<!doctype html><html lang=zh-CN><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Sulis OS</title><link rel=manifest href=app.webmanifest><link rel=apple-touch-icon href=notebook.png>
 <style>
 *{box-sizing:border-box}body{--bg:#faf8f3;--card:#fffefa;--ink:#49392d;--soft:#f2ebdf;--muted:#846c56;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui;margin:auto;max-width:980px;padding:24px 5% 125px;overflow-wrap:anywhere}
 body.dark{--bg:#201d19;--ink:#f7ebd7;--soft:#41362c;--card:#2b2621;--muted:#d7b894}
@@ -152,4 +152,39 @@ form .photoBar label{position:relative;display:grid;place-items:center;overflow:
 form .photoBar label+label{background:#99816b33;color:inherit}
 form .photoBar input{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
 .photoBar,#guesses{margin-bottom:10px}#guesses button{margin:5px 6px 0 0}
-.mealSum,.mealLine{border-radius:17px;padding:12px 14px;background:var(--soft)}.mealSum{background:#83ab8a27}.mealSum p{font-size:14px;margin:10px 0 0}.mealLine .rail button,.mealLine .foodLine{background:transparent;padding:3px;color:var(--muted)}.mealLine .foodLine{width:100%;display:flex;align-items:center;justify-content:space-between;text-align:left;gap:8px;color:inherit}.foodLine small{white-space:nowrap}.mealChoices{display:grid;gap:10px}.mealSum .nutri{font-size:13px;text-align:center}.mealSum .nutri small{font-size:12px}.dailyHome .dailyGrid .diet .tileHead button{font-size:12px;white-space:normal;padding:0}.costPick{border:0;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;min-width:0}.costPick legend{font-size:14px;color:var(--muted);margin-bottom:6px}.costPick label{position:relative;margin:0}.costPick input{position:absolute;opacity:0;width:100%;inset:0;margin:0}.costPick span{padding:10px 1px;text-align:center;background:var(--soft);border-radius:14px;font-size:15px}.costPick input:checked+span{background:#895633;color:white}.costPick input:focus-visible+span{outline:2px solid var(--muted)}.mealLaunch{border-radius:13px;text-align:center;text-decoration:none;font-size:16px;padding:12px}#startup{padding:24px 0}</style><header><b><img src=sun.png> SULIS OS</b><small id=status></small><button id=theme aria-label=主题>◐</button></header><small>Grow towards the light.</small><main><div id=startup>正在打开 Sulis…<p>如果长时间没有响应，请联网后重试。</p><button onclick="location.reload()">重新加载</button></div></main><nav></nav><dialog><form></form></dialog><script src="app.js?v=137"></script></html>
+.mealSum,.mealLine{border-radius:17px;padding:12px 14px;background:var(--soft)}.mealSum{background:#83ab8a27}.mealSum p{font-size:14px;margin:10px 0 0}.mealLine .rail button,.mealLine .foodLine{background:transparent;padding:3px;color:var(--muted)}.mealLine .foodLine{width:100%;display:flex;align-items:center;justify-content:space-between;text-align:left;gap:8px;color:inherit}.foodLine small{white-space:nowrap}.mealChoices{display:grid;gap:10px}.mealSum .nutri{font-size:13px;text-align:center}.mealSum .nutri small{font-size:12px}.dailyHome .dailyGrid .diet .tileHead button{font-size:12px;white-space:normal;padding:0}.costPick{border:0;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;min-width:0}.costPick legend{font-size:14px;color:var(--muted);margin-bottom:6px}.costPick label{position:relative;margin:0}.costPick input{position:absolute;opacity:0;width:100%;inset:0;margin:0}.costPick span{padding:10px 1px;text-align:center;background:var(--soft);border-radius:14px;font-size:15px}.costPick input:checked+span{background:#895633;color:white}.costPick input:focus-visible+span{outline:2px solid var(--muted)}.mealLaunch{border-radius:13px;text-align:center;text-decoration:none;font-size:16px;padding:12px}#startup{padding:24px 0}
+body{--bg:#f2efe9;--card:#fffdf9;--ink:#282522;--soft:#e1ebe6;--muted:#686158;--rose:#345d54;--edge:#ffffffbc;--shade:#54433218}
+body.dark{--bg:#1c1b19;--card:#292826;--ink:#f5f2ec;--soft:#394d47;--muted:#bcb7b0;--rose:#b4d9ca;--edge:#ffffff12;--shade:#0003}
+body{background:linear-gradient(155deg,#91b5a420,transparent 45%),var(--bg);min-height:100dvh;padding-bottom:calc(108px + env(safe-area-inset-bottom))!important}
+body.finance,body.tracking,body:has(.dailyHome),body:has(.accounts),main,.accounts,.dailyHome{height:auto!important;max-height:none!important;overflow:visible!important}
+input,textarea,select,.rail>*,.row>*,.grid>*{min-width:0;max-width:100%}
+body article,body .accounts article,dialog,.grid button,body .dailyHome .dailyGrid>section{border:1px solid var(--edge);border-radius:21px;box-shadow:0 7px 19px var(--shade);background:var(--card)}
+body article,body .accounts article{margin:14px 0;padding:16px}
+body .grid{gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}.grid button{padding:14px}
+body nav{background:color-mix(in srgb,var(--card) 94%,transparent);border:1px solid var(--edge);box-shadow:0 -4px 20px var(--shade);backdrop-filter:blur(18px)}
+body nav button.active,body nav button.on,body .more,body .undo{color:var(--rose)!important;background:var(--soft)!important}
+body button.active,body button.on,body .strip .chosen,body .costPick input:checked+span,body .dialogActions button[type=submit],body .mealLaunch{background:#345d54!important;color:white!important}
+body .dailyHome .dailyGrid{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+body .dailyHome .dailyGrid>section{height:auto!important;min-height:98px;padding:14px;--tone:#da86a1;background:linear-gradient(110deg,color-mix(in srgb,var(--tone) 13%,var(--card)),var(--card) 86%)}
+body .dailyHome .dailyGrid .dailyTile{display:grid;grid-template-columns:38px minmax(0,1fr) auto;gap:10px}
+body .dailyHome .dailyGrid .dailyTile.words{--tone:#9583c5}body .dailyHome .dailyGrid .dailyTile.sport{--tone:#52a48c}body .dailyHome .dailyGrid .dailyTile.diet{--tone:#dd905b}body .dailyHome .dailyGrid .dailyTile.sleep{--tone:#be8a39}
+body .dailyHome .dailyGrid .tapTile{color:var(--ink);background:var(--card);box-shadow:0 3px 10px var(--shade);min-height:43px;padding:6px 10px;max-width:112px}
+body .dailyHome .dailyGrid .tileHead{flex-wrap:wrap;min-width:0}
+body .dailyHome .dailyGrid .waterbox{grid-template-columns:32% minmax(0,1fr);margin:0;color:var(--ink)}
+body .dailyHome .waterbox .cup svg{width:74px;height:80px;max-height:none}
+body .dailyHome .waterbox .cup span{background:var(--soft);color:var(--rose)}
+body .dailyHome .waterbox small,body .dailyHome .waterbox button{color:var(--muted)}
+body .dialogActions{display:flex;gap:12px;margin-top:18px}.dialogActions button{flex:1}form .formExtras{display:flex;flex-wrap:wrap;gap:10px}
+.expenses{display:grid;grid-template-columns:40% 1fr;align-items:center;gap:12px}.expenses .ring{display:grid;place-items:center;aspect-ratio:1;border-radius:50%;max-width:170px;width:100%;margin:auto}.ring span{display:grid;place-items:center;border-radius:50%;width:75%;aspect-ratio:1;background:var(--card);font-size:13px;text-align:center}.expenses p{display:flex;align-items:center;gap:5px;font-size:12px;margin:7px 0}.expenses i{width:9px;height:9px;border-radius:50%;flex:none}.expenses b{margin-left:auto}
+@media(max-width:370px){body .dailyHome .dailyGrid>section{padding:10px}body .dailyHome .dailyGrid .dailyTile{grid-template-columns:28px 1fr auto;gap:5px}.expenses{grid-template-columns:35% 1fr}.expenses p{flex-wrap:wrap}}
+
+body .dailyHome .dailyGrid .waterbox{--tone:#56ace2}
+body .dailyHome .dailyGrid .dailyTile.other{--tone:#839bac}
+body .dailyHome .dailyGrid .dailyTile .tapTile,body .dailyHome .waterbox .cup span{background:var(--card)!important;color:color-mix(in srgb,var(--tone) 47%,var(--ink))!important;box-shadow:0 3px 10px var(--shade)}
+body .dailyHome .dailyGrid .dailyTile .tapTile.checked{background:var(--soft)!important}
+body .agenda .strip button.chosen b{color:inherit!important}
+body nav button.active{background:var(--soft)!important}
+body .agenda .P0{background:#ffe4dc;color:#ae492d}body .agenda .P1{background:#dedfff;color:#5a4eb1}body .agenda .P2{background:#d5f3e5;color:#21735c}
+body .agenda article:has(.P0){--wash:#ea8666}body .agenda article:has(.P1){--wash:#9384ee}body .agenda article:has(.P2){--wash:#58c3a0}
+body .agenda article{background:linear-gradient(110deg,color-mix(in srgb,var(--wash,#fff) 12%,var(--card)),var(--card) 90%)}
+</style><header><b><img src=sun.png> SULIS OS</b><small id=status></small><button id=theme aria-label=主题>◐</button></header><small>Grow towards the light.</small><main><div id=startup>正在打开 Sulis…<p>如果长时间没有响应，请联网后重试。</p><button onclick="location.reload()">重新加载</button></div></main><nav></nav><dialog><form></form></dialog><script src="app.js?v=140"></script></html>

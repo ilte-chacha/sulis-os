@@ -110,14 +110,15 @@ function edit(type,x={}) {
  const choices=x.id&&old&&!expenseCategories.includes(old)?[old,...expenseCategories]:['请选择分类',...expenseCategories]
  fields=[['amount','金额（元）',x.cents?x.cents/100:''],['category','消费分类',x.id?old:'请选择分类',choices],['date','消费日期',x.date||day,'date']]
  }
- if(type==='收入')fields.push(['category','收入分类',incomeName(x.category),incomes])
- fields.push(['notes',type==='支出'?'备注（选填）':'备注 / 正文',x.notes??(type==='笔记'?templates[m]:''),'area'])
+ if(type==='收入')fields=[['amount','金额（元）',x.cents?x.cents/100:''],['category','收入分类',x.id?incomeName(x.category):'请选择分类',['请选择分类',...incomes]],['date','收入日期',x.date||day,'date']]
+ fields.push(['notes',['支出','收入'].includes(type)?'备注（选填）':'备注 / 正文',x.notes??(type==='笔记'?templates[m]:''),'area'])
  modal(type,fields,f=>{
  if(type==='支出'){
  if(!expenseCategories.includes(f.category)&&!(x.id&&f.category===(x.category||x.title)))throw Error('请选择消费分类')
  if(!f.date||!(Number(f.amount)>0))throw Error('请填写日期和正金额')
  f.title=x.id&&x.title&&x.title!==x.category&&x.title!=='快捷支出'?x.title:f.category
  }
+ if(type==='收入'){if(!incomes.includes(f.category)||!f.date||!(+f.amount>0))throw Error('请填写金额、分类和日期');f.title=x.title||f.category}
  let r={id:crypto.randomUUID(),module:m,done:false,...x,...f,title:f.title.trim(),type}
  if(type==='任务'){if(!f.minutes)throw Error('请填分钟');r.minutes=Number(f.minutes)}
  if('amount'in f){if(!/^\d+(\.\d{1,2})?$/.test(f.amount))throw Error('请填写最多两位小数');r.cents=Math.round(+f.amount*100)}
@@ -126,11 +127,11 @@ function edit(type,x={}) {
  if(type==='收入'&&r.category==='广告收入'&&db.rows.some(y=>y.type==='合作'&&y.paid===r.date&&y.received===r.cents))throw Error('同日同额合作已计入收入')
  put(validate(r))
  },x.id?(type==='任务'&&!x.done?btn('移到次日',()=>{put({...x,date:shift(x.date,1)});dialog.close()}):'')+btn('删除',()=>{if(confirm('确认删除此记录？')){save(db.rows.filter(a=>a.id!==x.id));dialog.close()}}):'')
- if(type==='支出'){
+ if(['支出','收入'].includes(type)){
  form.elements.amount.inputMode='decimal'
  const select=form.elements.category
  const choices=[...select.options].filter(o=>o.value!=='请选择分类')
- select.parentElement.outerHTML='<fieldset class=costPick><legend>消费分类</legend>'+choices.map(o=>'<label><input type=radio required name=category value="'+esc(o.value).replaceAll('"','&quot;')+'" '+(o.selected?'checked':'')+'><span>'+esc(o.value)+'</span></label>').join('')+'</fieldset>'
+ select.parentElement.outerHTML='<fieldset class=costPick><legend>'+(type==='收入'?'收入分类':'消费分类')+'</legend>'+choices.map(o=>'<label><input type=radio required name=category value="'+esc(o.value).replaceAll('"','&quot;')+'" '+(o.selected?'checked':'')+'><span>'+esc(o.value)+'</span></label>').join('')+'</fieldset>'
  form.elements.notes.style.height='66px'
  }
 }
@@ -151,7 +152,7 @@ function agenda(daily,week,tasks,start,month,grid){
  }).join('')
  return '<div class=agenda><div class="row top"><h1>日程</h1>'+btn('＋ 新建',()=>edit('任务'),'active')+'</div>'+
  '<div class="row dates">'+btn('‹',()=>select(shift(day,-7)))+'<input aria-label="选择日期" type=date value="'+day+'">'+btn('›',()=>select(shift(day,7)))+'</div>'+
- '<div class=strip>'+days+'</div><div class=bar>'+['今天','本周','全部'].map((t,i)=>btn(t,()=>{scope=i;if(!i)day=today();render()},scope===i&&(i||day===today())?'on':'')).join('')+btn('筛选 ≡',filter,priority||area?'on':'')+btn('导入',imports)+'</div>'+
+ '<div class=strip>'+days+'</div><div class=bar>'+['今天','本周','全部'].map((t,i)=>btn(t,()=>{scope=i;if(!i)day=today();render()},scope===i&&(i||day===today())?'on':'')).join('')+btn('筛选 ≡',filter,priority||area?'on':'')+btn('导入 JSON',imports)+'</div>'+
  (priority||area?btn(esc([priority,area].filter(Boolean).join(' · '))+' ×',()=>{priority=area='';render()}):'')+
  '<div class=columns><div>'+panels(view)+'</div><aside>'+btn('↗　每周成长档案',()=>go('每周复盘'))+'<details><summary>常用空间</summary>'+grid+'</details></aside></div></div>'
 }
@@ -258,13 +259,13 @@ function settings(){
  await request('/auth/v1/logout',{},'POST',session.access_token)
  localStorage.removeItem(key+'-before11');localStorage.removeItem(key+'-before12');localStorage.removeItem(key);setSession(null)
  }):'<p>本机试用区与账号隔离。登录前请先导出，登录后导入。仅在个人设备保存数据。</p>'+btn('登录',()=>auth(false),'active')+btn('注册',()=>auth(true)))+
- card('数据管理 · V1.3.7',(localStorage.getItem(key+'-before12')?btn('导出首次修改前快照',()=>backup(JSON.parse(localStorage.getItem(key+'-before12')).rows)):'')+btn('导出备份',()=>backup())+btn('导入 / 恢复',imports)+btn('清空记录',()=>{if(prompt('会同步清空当前空间。请输入「清空」')==='清空')save([])}))
+ card('数据管理 · V1.4.0',(localStorage.getItem(key+'-before12')?btn('导出首次修改前快照',()=>backup(JSON.parse(localStorage.getItem(key+'-before12')).rows)):'')+btn('导出备份',()=>backup())+btn('导入 / 恢复',imports)+btn('清空记录',()=>{if(prompt('会同步清空当前空间。请输入「清空」')==='清空')save([])}))
 }
 document.onclick=async e=>{let b=e.target.closest('[data-i]');if(b)try{await actions[b.dataset.i]()}catch(err){alert(err.message)}}
 document.body.classList.toggle('dark',localStorage.mode?localStorage.mode==='dark':matchMedia('(prefers-color-scheme: dark)').matches)
 $('#theme').onclick=()=>localStorage.mode=document.body.classList.toggle('dark')?'dark':'light'
-const incomes=['实习工资','广告收入','生活费','闲置转卖','其他']
-const incomeName=c=>({'工资及实习收入':'实习工资','闲置出售':'闲置转卖','其他收入':'其他'}[c]||c||'其他')
+const incomes=['实习公司','广告收入','生活费','闲置转卖','其他']
+const incomeName=c=>({'工资及实习收入':'实习公司','实习工资':'实习公司','闲置出售':'闲置转卖','其他收入':'其他'}[c]||c||'其他')
 const groupNames=['学业与毕业论文','职业发展','AI产品技能','产品开发与作品','英语成长','自媒体创作','理想生活','其他成果']
 const groups=['学业研究','职业发展','AI产品技能','产品创造','英语成长','自媒体创作','理想生活','其他个人成长']
 function routine(x){
@@ -295,13 +296,13 @@ const bases=[
  ['diet','饮食','#91b498','打卡',''],
  ['meals','规律饮食','#ed998f','打卡','餐'],
  ['water','饮水','#75bfe6','数值','ml'],
- ['sleep','睡眠','#e5b651','数值','h']]
-const aliases=[['不背单词'],[],['规律饮食','三餐','吃早餐','吃午餐','吃晚餐'],['饮水','喝水','起床喝水','下午喝水'],['睡眠','准备睡觉']]
-const simpleHabit=h=>['words','diet','sleep'].includes(h.id)
+ ['sleep','睡眠','#e5b651','数值','h'],['sport','运动','#72af97','打卡','']]
+const aliases=[['不背单词'],[],['规律饮食','三餐','吃早餐','吃午餐','吃晚餐'],['饮水','喝水','起床喝水','下午喝水'],['睡眠','准备睡觉'],['运动','轻量运动']]
+const simpleHabit=h=>['words','diet','sleep','sport'].includes(h.id)
 function models(rows){
  let items=bases.map(([id,title,color,mode,unit],order)=>({id,title,color,mode,unit,order,goal:id==='water'?2000:0,legacy:[]}))
  for(let h of rows.filter(r=>r.type==='习惯')){
-  if(['运动','轻量运动'].includes(h.title))continue
+  
  let i=aliases.findIndex(names=>names.includes(h.title))
   if(i>=0)items[i].legacy.push(h.id)
   else items.push({id:'legacy-'+h.id,title:h.title,color:'#b09a81',mode:'打卡',unit:'',order:items.length,legacy:[h.id]})
@@ -311,11 +312,11 @@ function models(rows){
   if(!h){h={id:x.id.slice(4),legacy:[]};items.push(h)}
   Object.assign(h,{title:x.title,color:x.color,mode:x.mode,unit:x.unit,goal:x.goal,order:x.order,hidden:x.hidden,removed:x.removed})
  }
- return items.filter(h=>!h.removed&&h.id!=='meals'&&h.id!=='sport').sort((a,b)=>a.order-b.order).map((h,order)=>({...h,order}))
+ return items.filter(h=>!h.removed&&h.id!=='meals').sort((a,b)=>a.order-b.order).map((h,order)=>({...h,order}))
 }
 function chosen(rows){
  let hs=models(rows).filter(x=>!x.hidden),ids=(rows.find(r=>r.id==='life-widget')||{}).ids||[]
- return [...new Set([...ids.map(id=>id==='sport'?'diet':id),...hs.map(h=>h.id)])].map(id=>hs.find(h=>h.id===id)).filter(Boolean).slice(0,5)
+ return [...new Set([...ids,...hs.map(h=>h.id)])].map(id=>hs.find(h=>h.id===id)).filter(Boolean).slice(0,5)
 }
 function water(rows,date){
  let voided=new Set(rows.filter(x=>x.type==='撤销饮水').map(x=>x.ref))
@@ -436,7 +437,7 @@ function waterPanel(h){
  if(!h)return ''
  const events=water(db.rows,today()),ml=sum(events,'ml'),goal=h.goal||2000
  const level=64*Math.min(1,ml/goal),n=Math.min(24,Math.ceil(goal/200))
- const glass='<svg viewBox="0 0 90 96" aria-hidden="true"><defs><clipPath id="cup"><path d="M13 13H77L69 81Q45 91 21 81Z"/></clipPath></defs><g clip-path="url(#cup)"><rect width="90" height="96" fill="#92d4f9" opacity=".16"/><path d="M0 '+(86-level)+'q22 -6 45 0t45 0v90H0Z" fill="#69bfed" opacity=".8"/><path d="M23 25L28 66" stroke="white" stroke-width="4" stroke-linecap="round" opacity=".8"/></g><path d="M13 13L21 81Q45 91 69 81L77 13" stroke="#73b5dc" stroke-width="2" fill="none"/><ellipse cx="45" cy="13" rx="32" ry="6" stroke="#73b5dc" stroke-width="2" fill="#bce4f6" fill-opacity=".35"/></svg>'
+ const glass='<svg viewBox="0 0 90 96" aria-hidden="true"><defs><linearGradient id="wall"><stop stop-color="#9dcde8"/><stop offset=".22" stop-color="#fff"/><stop offset=".7" stop-color="#cceeff"/><stop offset="1" stop-color="#6396bc"/></linearGradient><linearGradient id="liquid"><stop stop-color="#62accd"/><stop offset=".35" stop-color="#a2e2f5"/><stop offset="1" stop-color="#4e99bf"/></linearGradient><clipPath id="cup"><path d="M14 14H76L68 80Q45 91 22 80Z"/></clipPath></defs><ellipse cx="45" cy="86" rx="26" ry="5" fill="#25435d" opacity=".14"/><g clip-path="url(#cup)"><rect width="90" height="90" fill="url(#wall)" opacity=".68"/>'+(ml?'<rect y="'+(82-level)+'" width="90" height="90" fill="url(#liquid)"/><ellipse cx="45" cy="'+(82-level)+'" rx="'+(23+level*.118)+'" ry="5" fill="#c1efff"/>':'')+'<path d="M22 23L27 62" stroke="white" stroke-width="4" opacity=".85" stroke-linecap="round"/></g><path d="M14 14L22 80Q45 91 68 80L76 14" fill="none" stroke="#729ebc" stroke-width="2"/><ellipse cx="45" cy="14" rx="31" ry="7" fill="#b5d8eb" stroke="#6598bc" stroke-width="2"/><ellipse cx="45" cy="15" rx="28" ry="5" fill="#eefaff" stroke="white"/></svg>'
  return '<section class=waterbox>'+btn(glass+'<span>＋ 200 ml</span>',()=>quick(h),'cup')+
  '<div><div class=row><b>今日饮水</b>'+(ml?btn('↶ 撤销',()=>{let r=drink(db.rows,true,crypto.randomUUID());if(r)put(r)},'undo'):'')+'</div>'+
  '<strong>'+ml+'</strong> <small>ml / '+goal+' ml</small><div class=beads>'+Array.from({length:n},(_,i)=>'<i class="'+(ml>=Math.min(goal,(i+1)*(n===24&&goal>4800?goal/n:200))?'lit':'')+'"></i>').join('')+'</div>'+
@@ -487,7 +488,7 @@ function cycleCalendar(start=today().slice(0,7)+'-01'){
  form.onsubmit=e=>e.preventDefault()
  dialog.showModal();dialog.scrollTop=0
 }
-const habitArt={
+const habitArt={sport:'M2 16H9L13 6L19 26L23 16H30',
  water:'M6 3h20l-2 26H8z M7 14q5-3 9 0t9 0',
  words:'M16 8Q10 4 3 6v20q7-2 13 2 6-4 13-2V6q-7-2-13 2v20 M7 12l5 1 M7 17l5 1',
  diet:'M3 15h26Q27 28 16 28T3 15Z M10 11Q5 8 10 4 M17 11Q12 8 17 4 M24 11Q19 8 24 4',
@@ -648,19 +649,19 @@ function life(){
  const summary=active?'第 '+duration(recent.date,today())+' 天':p?'下次预计 '+shortDay(p.next):recent?'上次 '+duration(recent.date,recent.end)+' 天':'暂无记录'
  const cycle=tile('cycle','经期',btn('<span>'+summary+'</span>',()=>cycleCalendar(),'tapTile'),btn(active?'结束经期':'开始经期',()=>periodForm(active?recent:{},active),'amount'),btn('经期日历',()=>cycleCalendar()))
  const custom=others.length?check(others[0],'other'):tile('other','习惯',btn('<span>＋ 新增习惯</span>',()=>configure(),'tapTile'),'')
- return '<div class=dailyHome><div class=rail><h1>今日习惯</h1><small>'+shortDay(today())+'</small>'+btn('管理',manage)+'</div><div class=dailyGrid>'+waterCard+singles.map(h=>check(h,h.id)).join('')+cycle+custom+'</div><div class=rail>'+btn('健康记录',()=>go('健康'))+'</div></div>'
+ return '<div class=dailyHome><div class=rail><h1>今日习惯</h1><small>'+shortDay(today())+'</small>'+btn('管理',manage)+'</div><div class=dailyGrid>'+waterCard+singles.sort((a,b)=>['words','sport','diet','sleep'].indexOf(a.id)-['words','sport','diet','sleep'].indexOf(b.id)).map(h=>check(h,h.id)).join('')+cycle+custom+'</div><div class=rail>'+btn('健康记录',()=>go('健康'))+'</div></div>'
 }
 function widgetPrefs(){
  let list=models(db.rows).filter(x=>!x.hidden),picked=chosen(db.rows)
  let names=list.map((h,i)=>(i+1)+' · '+h.title)
- modal('生活足迹 · 按顺序选择',picked.map((h,i)=>['slot'+i,'第 '+(i+1)+' 行',names[list.findIndex(x=>x.id===h.id)],names]),f=>{
- let ids=Object.values(f).map(v=>list[names.indexOf(v)].id)
+ modal('生活足迹 · 按顺序选择',picked.flatMap((h,i)=>[['slot'+i,'第 '+(i+1)+' 行',names[list.findIndex(x=>x.id===h.id)],names],['right'+i,'右侧文字（留空显示实时值）',db.rows.find(r=>r.id==='life-widget')?.labels?.[h.id]||'']]),f=>{
+ let ids=picked.map((h,i)=>list[names.indexOf(f['slot'+i])].id)
  if(new Set(ids).size!==ids.length)throw Error('请勿重复选择')
- put({type:'组件设置',title:'生活足迹',id:'life-widget',date:today(),ids})
+ put({type:'组件设置',title:'生活足迹',id:'life-widget',date:today(),ids,labels:Object.fromEntries(ids.map((id,i)=>[id,f['right'+i].trim().slice(0,14)]))})
  })
 }
 function widgetHelp(){
- return card('iPhone 小组件','<p><a href="./life.html?v=clear7" target="_blank" rel="noopener">更新中号生活足迹脚本</a></p>'+btn('选择生活足迹展示项',widgetPrefs)+btn('复制 Scriptable 脚本',async()=>{let r=await fetch('./Sulis.js?v=123');if(!r.ok)throw Error('请联网后重试');let code=await r.text();if(!code.includes('Script.complete()'))throw Error('脚本不可用');try{await navigator.clipboard.writeText(code);alert('已复制，粘贴至 Scriptable 新脚本')}catch{modal('全选并复制',[['code','脚本',code,'area']],()=>{})}})+'<p>安装 Scriptable，复制 <a href="./Sulis.js?v=123" target="_blank" rel="noopener">组件脚本</a> 建立 Sulis 脚本并运行登录。小号选 Sulis，中号单独使用上方生活足迹脚本。</p><small>使用同一账号。点小号组件自动记录 200 ml，3 秒内防连点。中号仅展示。撤销在习惯页顶部。系统决定刷新时间。</small><details><summary>小号快速返回桌面（可选）</summary><p>在快捷指令中新建 SulisWater。第一步添加「前往主屏幕」，第二步添加 Scriptable 的 Run Script，选 Sulis，参数选「快捷指令输入」，关闭运行时显示和在 App 中运行（如有）。长按小号组件编辑，Parameter 填 fast。清空参数可恢复普通模式。</p></details><small>首次可能要求授权。</small>')
+ return card('iPhone 小组件','<p><a href="./life.html?v=140" target="_blank" rel="noopener">中号生活足迹 · 安装与配置</a></p>'+btn('选择生活足迹展示项',widgetPrefs)+btn('复制今日饮水脚本',async()=>{let r=await fetch('./Sulis.js?v=140');if(!r.ok)throw Error('请联网后重试');let code=await r.text();if(!code.includes('暖灰彩色 1.4'))throw Error('脚本不可用');try{await navigator.clipboard.writeText(code);alert('已复制，在 Scriptable 中替换原饮水脚本并保存')}catch{modal('全选并复制',[['code','脚本',code,'area']],()=>{})}})+'<p>使用同一账号。小号每次记录 200 ml，系统决定组件刷新时间。</p>')
 }
 let lastDay=today()
 function pulse(){
@@ -703,7 +704,7 @@ function finance(rows,a,month,total,vals){
  return '<div class=accounts><div class=rail><h1>财务</h1>'+btn('今天',()=>select(today()))+'</div><div class=rail>'+btn('‹',()=>select(shift(day,-1)))+'<input type=date value="'+day+'">'+btn('›',()=>select(shift(day,1)))+'</div>'+
  box(0,'广告合作','全部合作',partners,'<div class=rail><div><small>待到账 · '+due.length+' 笔</small><strong>'+money(due.reduce((s,x)=>s+x.fee-x.received,0)/100)+'</strong></div>'+btn('＋ 新增合作',()=>ad(),'active')+'</div>')+
  box(1,'每日支出','当日明细',daily,'<div class=rail><div><small>'+shortDay(day)+' · '+spent.length+' 笔</small><strong>'+money(sum(spent,'cents')/100)+'</strong></div>'+btn('＋ 支出',()=>edit('支出'),'active')+'</div><div class=spark aria-label="本月每日支出">'+chart+'</div><div class=axis><span>1 日</span><span>本月每日支出</span><span>'+vals.length+' 日</span></div>')+
- box(2,'月度收支',month+' 明细',details,'<div class=totals>'+['收入','支出','储蓄目标'].map(t=>'<div><small>'+t+'</small><b>'+money(total(t))+'</b></div>').join('')+'</div><div class=rail>'+btn('＋ 收入',()=>edit('收入'))+btn('＋ 储蓄目标',()=>edit('储蓄目标'))+'</div>')+'</div>'
+ box(2,'月度收支',month+' 明细',details,'<div class=totals>'+['收入','支出','储蓄目标'].map(t=>'<div><small>'+t+'</small><b>'+money(total(t))+'</b></div>').join('')+'</div><div class=rail>'+btn('＋ 收入',()=>edit('收入'))+btn('＋ 储蓄目标',()=>edit('储蓄目标'))+'</div>')+expenseRing(a)+'</div>'
 }
 
 function classify(x){
@@ -779,3 +780,12 @@ addEventListener('online',()=>sync())
 addEventListener('storage',e=>{if(e.key==='sulisSession'||e.key===key){pendingStorage=true;resume()}})
 setInterval(()=>{if(!document.hidden&&!dialog.open)sync()},30000)
 if('serviceWorker'in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(()=>{})
+
+function expenseRing(rows){
+ const colors=['#496e66','#8d83ad','#d58953','#c47c79','#b6a3ab']
+ const cents=expenseCategories.map(c=>sum(rows.filter(r=>r.type==='支出'&&(expenseCategories.includes(r.category)?r.category:'其他')===c),'cents'))
+ const total=cents.reduce((a,b)=>a+b,0)
+ let start=0
+ const gradient=cents.map((n,i)=>{let from=start;start+=100*n/(total||1);return colors[i]+' '+from+'% '+start+'%'}).join(',')
+ return card('支出构成','<div class=expenses><div class=ring style="background:'+(total?'conic-gradient('+gradient+')':'var(--soft)')+'"><span>'+(total?'¥'+(total/100).toFixed(2):'暂无支出')+'</span></div><div>'+expenseCategories.map((c,i)=>'<p><i style="background:'+colors[i]+'"></i>'+c+'<b>¥'+cents[i]/100+'</b> '+(total?Math.round(1000*cents[i]/total)/10+'%':'—')+'</p>').join('')+'</div></div>')
+}
