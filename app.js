@@ -14,7 +14,9 @@ const modules={
 const tabs=['日程','习惯','财务','空间','设置'], types=['任务','习惯','打卡','收入','支出','预算','储蓄目标','笔记','稍后','合作','档案','足迹','足迹设置','饮水','撤销饮水','组件设置']
 let day=today(),page='日程',query='',actions=[],session=JSON.parse(localStorage.sulisSession||'null'),busy=false
 let key='sulis-guest',db,raw
+let syncError="",checkedAt=""
 function load(){
+ syncError=checkedAt=""
  key=session?'sulis-'+session.host+'-'+session.user.id:'sulis-guest'
  raw=localStorage.getItem(key)
  db=JSON.parse(raw)||{rev:0,dirty:false,rows:session?[]:['睡眠','饮水','规律饮食','运动','不背单词'].map(title=>({type:'习惯',title,date:today(),id:crypto.randomUUID()}))}
@@ -157,9 +159,10 @@ function agenda(daily,week,tasks,start,month,grid){
  '<div class=columns><div>'+panels(view)+'</div><aside>'+btn('↗　每周成长档案',()=>go('每周复盘'))+'<details><summary>常用空间</summary>'+grid+'</details></aside></div></div>'
 }
 function render(){
+ $("#portrait").src=portrait()
  actions=[]
  $('nav').innerHTML=tabs.map((t,i)=>btn('<svg viewBox="0 0 24 24"><path d="'+icons[i]+'"/></svg>'+t,()=>go(t),t===page||t==='空间'&&modules[page]?'active':'')).join('')
- let rows=db.rows.slice().reverse().filter(x=>!['习惯','稍后','撤销饮水','足迹设置','组件设置'].includes(x.type)).filter(x=>x.type!=='任务'||!routine(x)&&(x.done||x.date>=today())),tasks=rows.filter(x=>x.type==='任务').map(x=>x.done&&validDate(x.completed)?{...x,date:x.completed}:x).sort((a,b)=>a.priority.localeCompare(b.priority)),daily=tasks.filter(x=>x.date===day),month=day.slice(0,7),start=shift(day,-((new Date(day).getUTCDay()+6)%7)),week=tasks.filter(x=>x.date>=start&&x.date<shift(start,7))
+ let rows=db.rows.filter(x=>x.id!=="sulis-profile-v1").reverse().filter(x=>!['习惯','稍后','撤销饮水','足迹设置','组件设置'].includes(x.type)).filter(x=>x.type!=='任务'||!routine(x)&&(x.done||x.date>=today())),tasks=rows.filter(x=>x.type==='任务').map(x=>x.done&&validDate(x.completed)?{...x,date:x.completed}:x).sort((a,b)=>a.priority.localeCompare(b.priority)),daily=tasks.filter(x=>x.date===day),month=day.slice(0,7),start=shift(day,-((new Date(day).getUTCDay()+6)%7)),week=tasks.filter(x=>x.date>=start&&x.date<shift(start,7))
  let h='<h1>'+(page==='日程'?(new Date().getHours()<12?'早上好':'你好')+'，'+esc(rows.find(x=>x.id==='profile')?.title||'向阳的你'):page==='每周复盘'?'每周成长档案':page)+'</h1><div class=row>'+btn('‹',()=>{day=shift(day,-1);render()})+'<input type=date value="'+day+'">'+btn('›',()=>{day=shift(day,1);render()})+btn('今天',()=>{day=today();render()})+'</div>'
  const grid='<div class=grid>'+Object.keys(modules).map((m,i)=>btn('<small>0'+(i+1)+'　↗</small><br>'+(m==='每周复盘'?'每周成长档案':m),()=>go(m))).join('')+'</div>'
  if(page==='日程'){
@@ -177,13 +180,13 @@ function render(){
  let a=tasks.filter(x=>x.module===page)
  if(page==='每周复盘')h+=journal(start,week)
  else h+=card('任务',btn('＋ 添加任务',()=>edit('任务'))+list(a))+card('资料与记录',btn('＋ 新建记录',()=>edit('笔记'),'active')+list(rows.filter(x=>x.type==='笔记'&&x.module===page&&x.state!=='归档')))
- }else h+=settings()
+ }else h='<div class=preferences><h1>设置</h1>'+settings()+'</div>'
  document.body.classList.toggle('finance',page==='财务')
  document.body.classList.toggle('tracking',page==='习惯')
  $('main').innerHTML=h
 
  if($('main input'))$('main input').onchange=e=>{if(validDate(e.target.value)){day=e.target.value;render()}}
- $('#status').textContent=session?(db.dirty?'待同步':'云端账户'):'仅本机'
+ syncView()
 }
 
 const host='https://kenjutratwrpbuhnlnwu.supabase.co', apikey='sb_publishable_0K_DcFY45MroW__AhioNXw_UQ4PFOZL'
@@ -221,7 +224,9 @@ async function sync(discard=false){
  let snap=db
  if(!discard&&!snap.dirty){
  const [info]=await api('?select=revision')
- if(snap!==db||dialog.open||info?.revision===snap.rev||!info)return
+ if(snap!==db||dialog.open)return
+ if(!info){if(snap.rev||snap.rows.length)throw Error('未找到云端记录，已保留本机副本');syncError='';syncView();return}
+ if(info.revision===snap.rev){checkedAt=new Date().toLocaleString();syncError='';syncView();return}
  }
  const [remote]=await api()
  if(snap!==db||dialog.open&&!db.dirty&&!discard)return
@@ -249,21 +254,22 @@ async function sync(discard=false){
  if(!result.length)throw Error('版本冲突')
  persist({...db,rev,dirty:snap!==db,baseline:snap===db?undefined:snap.rows})
  }
- conflict=false;label.textContent=db.dirty?'待同步':'已同步'
- }catch(e){label.textContent=conflict?'版本冲突 · 请备份':'同步失败 · 设置查看';$('#reason')?.replaceChildren(e.message)}
+ conflict=false;syncError='';checkedAt=new Date().toLocaleString();syncView()
+ }catch(e){syncError=conflict?'版本冲突，请先备份':e.message||'无法连接云端';syncView()}
  finally{busy=false;if(pendingStorage)setTimeout(resume,0);if(db.dirty&&!conflict&&label.textContent==='待同步')setTimeout(()=>sync(),500)}
 }
 function settings(){
- return widgetHelp()+card('账户与同步',session?'<p>每 30 秒同步。冲突时先导出本机备份，再取回云端并手动核对。</p><p id=reason></p>'+btn('立即同步',()=>sync())+btn('取回云端',()=>{if(confirm('放弃本机未同步修改？'))sync(true)})+btn('退出并清除账户缓存',async()=>{
+ return profileCard()+card('外观',btn('浅色',()=>appearance('light'),document.body.classList.contains('dark')?'':'active')+btn('深色',()=>appearance('dark'),document.body.classList.contains('dark')?'active':''))+card('账户与同步','<div id=syncInfo></div><p id=reason role=status></p>'+(session?''+btn('立即同步',()=>sync())+btn('取回云端',()=>{if(confirm('放弃本机未同步修改？'))sync(true)})+btn('退出并清除账户缓存',async()=>{
  if(busy||db.dirty)throw Error('请先同步或备份后取回云端')
  await request('/auth/v1/logout',{},'POST',session.access_token)
  localStorage.removeItem(key+'-before11');localStorage.removeItem(key+'-before12');localStorage.removeItem(key);setSession(null)
- }):'<p>本机试用区与账号隔离。登录前请先导出，登录后导入。仅在个人设备保存数据。</p>'+btn('登录',()=>auth(false),'active')+btn('注册',()=>auth(true)))+
- card('数据管理 · V1.4.0',(localStorage.getItem(key+'-before12')?btn('导出首次修改前快照',()=>backup(JSON.parse(localStorage.getItem(key+'-before12')).rows)):'')+btn('导出备份',()=>backup())+btn('导入 / 恢复',imports)+btn('清空记录',()=>{if(prompt('会同步清空当前空间。请输入「清空」')==='清空')save([])}))
+ }):'<p>本机试用区与账号隔离。登录前请先导出，登录后导入。仅在个人设备保存数据。</p>'+btn('登录',()=>auth(false),'active')+btn('注册',()=>auth(true))))+widgetHelp()+
+ card('数据管理 · V1.4.1',(localStorage.getItem(key+'-before12')?btn('导出首次修改前快照',()=>backup(JSON.parse(localStorage.getItem(key+'-before12')).rows)):'')+btn('导出备份',()=>backup())+btn('导入 / 恢复',imports)+btn('清空记录',()=>{if(prompt('会同步清空当前空间。请输入「清空」')==='清空')save([])}))
 }
 document.onclick=async e=>{let b=e.target.closest('[data-i]');if(b)try{await actions[b.dataset.i]()}catch(err){alert(err.message)}}
 document.body.classList.toggle('dark',localStorage.mode?localStorage.mode==='dark':matchMedia('(prefers-color-scheme: dark)').matches)
-$('#theme').onclick=()=>localStorage.mode=document.body.classList.toggle('dark')?'dark':'light'
+$('#theme').onclick=()=>appearance(document.body.classList.contains('dark')?'light':'dark')
+$('#openProfile').onclick=()=>go('设置')
 const incomes=['实习公司','广告收入','生活费','闲置转卖','其他']
 const incomeName=c=>({'工资及实习收入':'实习公司','实习工资':'实习公司','闲置出售':'闲置转卖','其他收入':'其他'}[c]||c||'其他')
 const groupNames=['学业与毕业论文','职业发展','AI产品技能','产品开发与作品','英语成长','自媒体创作','理想生活','其他成果']
@@ -788,4 +794,63 @@ function expenseRing(rows){
  let start=0
  const gradient=cents.map((n,i)=>{let from=start;start+=100*n/(total||1);return colors[i]+' '+from+'% '+start+'%'}).join(',')
  return card('支出构成','<div class=expenses><div class=ring style="background:'+(total?'conic-gradient('+gradient+')':'var(--soft)')+'"><span>'+(total?'¥'+(total/100).toFixed(2):'暂无支出')+'</span></div><div>'+expenseCategories.map((c,i)=>'<p><i style="background:'+colors[i]+'"></i>'+c+'<b>¥'+cents[i]/100+'</b> '+(total?Math.round(1000*cents[i]/total)/10+'%':'—')+'</p>').join('')+'</div></div>')
+}
+
+function appearance(mode){
+ localStorage.mode=mode;document.body.classList.toggle('dark',mode==='dark')
+ if(page==='设置'&&!dialog.open)render()
+}
+function syncView(){
+ const state=!session?'仅本机':syncError?'同步失败':db.dirty?'待同步':checkedAt?'已同步':'待核对'
+ $('#status').textContent=state
+ if(!$('#syncInfo'))return
+ $('#syncInfo').innerHTML=[['云端账户',session?'已登录':'未登录'],['PWA',state],['上次核对成功',checkedAt||'本次尚无记录'],['iPhone 小组件','暂无刷新回执']].map(([k,v])=>'<div class=rail><small>'+k+'</small>'+esc(v)+'</div>').join('')
+ $('#reason').textContent=syncError
+}
+function personal(){return db.rows.find(x=>x.id==='sulis-profile-v1')||{}}
+function portrait(){
+ const src=personal().avatar
+ return typeof src==='string'&&/^data:image[/]jpeg;base64,[a-z0-9+/=]+$/i.test(src)?src:'notebook.png'
+}
+function profileCard(){
+ const p=personal()
+ return '<article class=identity>'+btn('<img alt="更换头像" src="'+portrait()+'">',editPicture,'face')+'<div><h2>'+esc(p.title||db.rows.find(x=>x.id==='profile')?.title||'Sulis')+'</h2><div class=bio>'+esc(p.signature||'写一句个性签名')+'</div></div><div class=rail>'+btn('更换头像',editPicture)+btn('编辑资料',editPersonal,'active')+'</div></article>'
+}
+function saveProfile(fields,old){
+ if(JSON.stringify(old)!==JSON.stringify(personal()))throw Error('个人资料已有更新，请重新打开编辑。')
+ put(validate({id:'sulis-profile-v1',type:'笔记',title:db.rows.find(x=>x.id==='profile')?.title||'Sulis',date:today(),...old,...fields}))
+}
+function editPersonal(){
+ const p=personal()
+ modal('编辑资料',[['title','昵称',p.title||db.rows.find(x=>x.id==='profile')?.title||'Sulis'],['signature','个性签名',p.signature||'','area']],f=>{
+ if(!f.title.trim())throw Error('请输入昵称')
+ saveProfile({title:f.title.trim(),signature:f.signature.trim()},p)
+ })
+}
+function editPicture(){
+ const p=personal()
+ modal('更换头像',[['image','选择本地照片','','file']],()=>{
+ if(!ready)throw Error('请先选择可读取的图片')
+ saveProfile({avatar:c.toDataURL('image/jpeg',0.86)},p)
+ },'<div class=crop><canvas width=256 height=256 hidden></canvas><small role=status>选图后拖动调整位置，滑动缩放</small><input aria-label="缩放" type=range min=1 max=4 step=0.01 value=1></div>')
+ const file=form.elements.image,c=$('.crop canvas'),g=c.getContext('2d'),zoom=$('.crop input'),note=$('.crop small')
+ file.accept='image/*'
+ let img,ready=false,last,x=0,y=0
+ function draw(){
+ if(!ready)return
+ const scale=256*zoom.value/Math.min(img.width,img.height),w=img.width*scale,h=img.height*scale
+ x=Math.max(128-w/2,Math.min(w/2-128,x));y=Math.max(128-h/2,Math.min(h/2-128,y))
+ g.fillStyle='#fff';g.fillRect(0,0,256,256);g.drawImage(img,128-w/2+x,128-h/2+y,w,h)
+ }
+ file.onchange=async()=>{
+ ready=false;c.hidden=true
+ const f=file.files[0];if(!f)return
+ const url=URL.createObjectURL(f),pic=new Image()
+ try{pic.src=url;await pic.decode();if(file.files[0]!==f)return
+ img=pic;ready=true;c.hidden=false;x=y=0;zoom.value=1;draw();note.textContent='拖动调整位置，滑动缩放'
+ }catch{note.textContent='无法读取，请换一张照片'}finally{URL.revokeObjectURL(url)}
+ }
+ zoom.oninput=draw;c.onpointerdown=e=>{last=e;c.setPointerCapture(e.pointerId)}
+ c.onpointermove=e=>{if(!last||!c.hasPointerCapture(e.pointerId))return
+ x+=(e.clientX-last.clientX)*256/c.clientWidth;y+=(e.clientY-last.clientY)*256/c.clientWidth;last=e;draw()}
 }

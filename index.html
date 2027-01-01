@@ -187,4 +187,16 @@ body nav button.active{background:var(--soft)!important}
 body .agenda .P0{background:#ffe4dc;color:#ae492d}body .agenda .P1{background:#dedfff;color:#5a4eb1}body .agenda .P2{background:#d5f3e5;color:#21735c}
 body .agenda article:has(.P0){--wash:#ea8666}body .agenda article:has(.P1){--wash:#9384ee}body .agenda article:has(.P2){--wash:#58c3a0}
 body .agenda article{background:linear-gradient(110deg,color-mix(in srgb,var(--wash,#fff) 12%,var(--card)),var(--card) 90%)}
-</style><header><b><img src=sun.png> SULIS OS</b><small id=status></small><button id=theme aria-label=主题>◐</button></header><small>Grow towards the light.</small><main><div id=startup>正在打开 Sulis…<p>如果长时间没有响应，请联网后重试。</p><button onclick="location.reload()">重新加载</button></div></main><nav></nav><dialog><form></form></dialog><script src="app.js?v=140"></script></html>
+
+#openProfile{display:flex;align-items:center;gap:9px;background:none;color:var(--ink);font-weight:700;letter-spacing:3px;padding:0}#portrait{width:38px;height:38px;border-radius:13px;object-fit:cover}
+.preferences article{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px}
+.preferences article :is(h2,p,details,#syncInfo){flex-basis:100%;margin:0;min-width:0}
+.preferences article p:empty{display:none}
+.preferences article button{min-height:44px;font-size:14px;padding:9px 13px}
+.preferences .identity{display:grid;grid-template-columns:66px minmax(0,1fr);background:linear-gradient(110deg,var(--soft),var(--card))}
+.identity .rail{grid-column:1/-1;justify-content:flex-start;margin-top:7px}
+.preferences .face{padding:0;background:none}.face img{display:block;width:64px;height:64px;border-radius:21px}
+.bio{color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere}
+.crop{width:100%;text-align:center}.crop canvas{border-radius:50%;width:min(220px,100%);height:auto;touch-action:none}.crop input{padding:0;width:100%}
+#syncInfo .rail{padding:5px 0;font-size:14px}#reason{color:var(--muted)}
+</style><header><button id=openProfile aria-label="个人设置"><img id=portrait src=notebook.png alt=""> SULIS OS</button><small id=status></small><button id=theme aria-label=主题>◐</button></header><main><div id=startup>正在打开 Sulis…<p>如果长时间没有响应，请联网后重试。</p><button onclick="location.reload()">重新加载</button></div></main><nav></nav><dialog><form></form></dialog><script src="app.js?v=141"></script></html>
