@@ -1,4 +1,4 @@
-// SulisExpense · 1.3.6
+// SulisExpense · 1.4.3
 const host='https://kenjutratwrpbuhnlnwu.supabase.co', apikey='sb_publishable_0K_DcFY45MroW__AhioNXw_UQ4PFOZL'
 
 const localDay=()=>new Date(Date.now()+28800000).toISOString().slice(0,10)
@@ -24,7 +24,7 @@ async function auth(data){
  set('auth',session)
 }
 
-const expenseCategories=["餐饮","购物","出行","娱乐","其他"]
+const expenseCategories=["餐饮","购物","出行","娱乐","人情","必要支出"]
 async function expense(){
  if(!session)throw Error('请先运行原来的 Sulis 饮水脚本登录')
  const uid=session.user,key='expense.pending.'+uid

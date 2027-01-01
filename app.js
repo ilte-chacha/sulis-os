@@ -94,7 +94,7 @@ function imports(){
  modal('计划 / 备份 / 个人资料',[['json','粘贴 JSON','','area'],['file','或选择 JSON 文件','','file']],async f=>ingest(JSON.parse(f.file.size?await f.file.text():f.json)),btn('读取剪贴板并导入',async()=>{ingest(JSON.parse(await navigator.clipboard.readText()));dialog.close()}))
 }
 const templates={作品集:'背景\n用户痛点\n解决方案\n功能设计\n迭代\n测试结果\n成果',每周复盘:'本周成果\n问题\n遗漏事项\n下周目标',自媒体:'报价\n交付日期\n回款状态\n修改要求'}
-const expenseCategories=["餐饮","购物","出行","娱乐","其他"]
+const expenseCategories=["餐饮","购物","出行","娱乐","人情","必要支出"]
 function edit(type,x={}) {
  if(type==='预算')return
  if(period(x))return periodForm(x)
@@ -265,7 +265,7 @@ function settings(){
  await request('/auth/v1/logout',{},'POST',session.access_token)
  localStorage.removeItem(key+'-before11');localStorage.removeItem(key+'-before12');localStorage.removeItem(key);setSession(null)
  }):'<p>本机试用区与账号隔离。登录前请先导出，登录后导入。仅在个人设备保存数据。</p>'+btn('登录',()=>auth(false),'active')+btn('注册',()=>auth(true))))+widgetHelp()+
- card('数据管理 · V1.4.2',(localStorage.getItem(key+'-before12')?btn('导出首次修改前快照',()=>backup(JSON.parse(localStorage.getItem(key+'-before12')).rows)):'')+btn('导出备份',()=>backup())+btn('导入 / 恢复',imports)+btn('清空记录',()=>{if(prompt('会同步清空当前空间。请输入「清空」')==='清空')save([])}))
+ card('数据管理 · V1.4.3',(localStorage.getItem(key+'-before12')?btn('导出首次修改前快照',()=>backup(JSON.parse(localStorage.getItem(key+'-before12')).rows)):'')+btn('导出备份',()=>backup())+btn('导入 / 恢复',imports)+btn('清空记录',()=>{if(prompt('会同步清空当前空间。请输入「清空」')==='清空')save([])}))
 }
 document.onclick=async e=>{let b=e.target.closest('[data-i]');if(b)try{await actions[b.dataset.i]()}catch(err){alert(err.message)}}
 document.body.classList.toggle('dark',localStorage.mode?localStorage.mode==='dark':matchMedia('(prefers-color-scheme: dark)').matches)
@@ -789,12 +789,14 @@ setInterval(()=>{if(!document.hidden&&!dialog.open)sync()},30000)
 if('serviceWorker'in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(()=>{})
 
 function expenseRing(rows){
- const colors=['#496e66','#8d83ad','#d58953','#c47c79','#b6a3ab']
- const cents=expenseCategories.map(c=>sum(rows.filter(r=>r.type==='支出'&&(expenseCategories.includes(r.category)?r.category:'其他')===c),'cents'))
+ const colors=['#496e66','#8d83ad','#d58953','#c47c79','#bb7797','#7099af','#969690']
+ const labels=[...expenseCategories]
+ if(rows.some(r=>r.type==='支出'&&!expenseCategories.includes(r.category)))labels.push('历史分类')
+ const cents=labels.map(c=>sum(rows.filter(r=>r.type==='支出'&&(expenseCategories.includes(r.category)?r.category:'历史分类')===c),'cents'))
  const total=cents.reduce((a,b)=>a+b,0)
  let start=0
  const gradient=cents.map((n,i)=>{let from=start;start+=100*n/(total||1);return colors[i]+' '+from+'% '+start+'%'}).join(',')
- return card('支出构成','<div class=expenses><div class=ring style="background:'+(total?'conic-gradient('+gradient+')':'var(--soft)')+'"><span>'+(total?'¥'+(total/100).toFixed(2):'暂无支出')+'</span></div><div>'+expenseCategories.map((c,i)=>'<p><i style="background:'+colors[i]+'"></i>'+c+'<b>¥'+cents[i]/100+'</b> '+(total?Math.round(1000*cents[i]/total)/10+'%':'—')+'</p>').join('')+'</div></div>')
+ return card('支出构成','<div class=expenses><div class=ring style="background:'+(total?'conic-gradient('+gradient+')':'var(--soft)')+'"><span>'+(total?'¥'+(total/100).toFixed(2):'暂无支出')+'</span></div><div>'+labels.map((c,i)=>'<p><i style="background:'+colors[i]+'"></i>'+c+'<b>¥'+cents[i]/100+'</b> '+(total?Math.round(1000*cents[i]/total)/10+'%':'—')+'</p>').join('')+'</div></div>')
 }
 
 function appearance(mode){
