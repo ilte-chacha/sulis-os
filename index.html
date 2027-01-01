@@ -199,4 +199,10 @@ body .agenda article{background:linear-gradient(110deg,color-mix(in srgb,var(--w
 .bio{color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere}
 .crop{width:100%;text-align:center}.crop canvas{border-radius:50%;width:min(220px,100%);height:auto;touch-action:none}.crop input{padding:0;width:100%}
 #syncInfo .rail{padding:5px 0;font-size:14px}#reason{color:var(--muted)}
-</style><header><button id=openProfile aria-label="个人设置"><img id=portrait src=notebook.png alt=""> SULIS OS</button><small id=status></small><button id=theme aria-label=主题>◐</button></header><main><div id=startup>正在打开 Sulis…<p>如果长时间没有响应，请联网后重试。</p><button onclick="location.reload()">重新加载</button></div></main><nav></nav><dialog><form></form></dialog><script src="app.js?v=141"></script></html>
+
+body header,body.finance header,body.tracking header{display:flex;flex-wrap:nowrap}
+#openProfile{flex:1;min-width:0;text-align:left;letter-spacing:normal;font-size:15px;line-height:1.4;font-weight:550}
+#portrait,#theme,#status{flex-shrink:0}
+#signature{min-width:0;overflow-wrap:anywhere;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+#signature:empty{display:none}
+</style><header><button id=openProfile aria-label="个人设置"><img id=portrait src=notebook.png alt=""><span id=signature></span></button><small id=status></small><button id=theme aria-label=主题>◐</button></header><main><div id=startup>正在打开 Sulis…<p>如果长时间没有响应，请联网后重试。</p><button onclick="location.reload()">重新加载</button></div></main><nav></nav><dialog><form></form></dialog><script src="app.js?v=142"></script></html>

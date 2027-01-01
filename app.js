@@ -160,6 +160,7 @@ function agenda(daily,week,tasks,start,month,grid){
 }
 function render(){
  $("#portrait").src=portrait()
+ $("#signature").textContent=personal().signature||""
  actions=[]
  $('nav').innerHTML=tabs.map((t,i)=>btn('<svg viewBox="0 0 24 24"><path d="'+icons[i]+'"/></svg>'+t,()=>go(t),t===page||t==='空间'&&modules[page]?'active':'')).join('')
  let rows=db.rows.filter(x=>x.id!=="sulis-profile-v1").reverse().filter(x=>!['习惯','稍后','撤销饮水','足迹设置','组件设置'].includes(x.type)).filter(x=>x.type!=='任务'||!routine(x)&&(x.done||x.date>=today())),tasks=rows.filter(x=>x.type==='任务').map(x=>x.done&&validDate(x.completed)?{...x,date:x.completed}:x).sort((a,b)=>a.priority.localeCompare(b.priority)),daily=tasks.filter(x=>x.date===day),month=day.slice(0,7),start=shift(day,-((new Date(day).getUTCDay()+6)%7)),week=tasks.filter(x=>x.date>=start&&x.date<shift(start,7))
@@ -264,7 +265,7 @@ function settings(){
  await request('/auth/v1/logout',{},'POST',session.access_token)
  localStorage.removeItem(key+'-before11');localStorage.removeItem(key+'-before12');localStorage.removeItem(key);setSession(null)
  }):'<p>本机试用区与账号隔离。登录前请先导出，登录后导入。仅在个人设备保存数据。</p>'+btn('登录',()=>auth(false),'active')+btn('注册',()=>auth(true))))+widgetHelp()+
- card('数据管理 · V1.4.1',(localStorage.getItem(key+'-before12')?btn('导出首次修改前快照',()=>backup(JSON.parse(localStorage.getItem(key+'-before12')).rows)):'')+btn('导出备份',()=>backup())+btn('导入 / 恢复',imports)+btn('清空记录',()=>{if(prompt('会同步清空当前空间。请输入「清空」')==='清空')save([])}))
+ card('数据管理 · V1.4.2',(localStorage.getItem(key+'-before12')?btn('导出首次修改前快照',()=>backup(JSON.parse(localStorage.getItem(key+'-before12')).rows)):'')+btn('导出备份',()=>backup())+btn('导入 / 恢复',imports)+btn('清空记录',()=>{if(prompt('会同步清空当前空间。请输入「清空」')==='清空')save([])}))
 }
 document.onclick=async e=>{let b=e.target.closest('[data-i]');if(b)try{await actions[b.dataset.i]()}catch(err){alert(err.message)}}
 document.body.classList.toggle('dark',localStorage.mode?localStorage.mode==='dark':matchMedia('(prefers-color-scheme: dark)').matches)
@@ -814,7 +815,7 @@ function portrait(){
 }
 function profileCard(){
  const p=personal()
- return '<article class=identity>'+btn('<img alt="更换头像" src="'+portrait()+'">',editPicture,'face')+'<div><h2>'+esc(p.title||db.rows.find(x=>x.id==='profile')?.title||'Sulis')+'</h2><div class=bio>'+esc(p.signature||'写一句个性签名')+'</div></div><div class=rail>'+btn('更换头像',editPicture)+btn('编辑资料',editPersonal,'active')+'</div></article>'
+ return '<article class=identity>'+btn('<img alt="更换头像" src="'+portrait()+'">',editPicture,'face')+'<div><h2>'+esc(p.title||db.rows.find(x=>x.id==='profile')?.title||'Sulis')+'</h2></div><div class=rail>'+btn('更换头像',editPicture)+btn('编辑资料',editPersonal,'active')+'</div></article>'
 }
 function saveProfile(fields,old){
  if(JSON.stringify(old)!==JSON.stringify(personal()))throw Error('个人资料已有更新，请重新打开编辑。')
