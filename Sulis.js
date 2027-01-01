@@ -1,4 +1,4 @@
-// 暖灰彩色 1.4
+// 快捷饮水 1.4.4
 const host='https://kenjutratwrpbuhnlnwu.supabase.co', apikey='sb_publishable_0K_DcFY45MroW__AhioNXw_UQ4PFOZL'
 
 const localDay=()=>new Date(Date.now()+28800000).toISOString().slice(0,10)
@@ -64,7 +64,7 @@ const inApp=config.runsInApp
 async function api(path,method='GET',body,token){
  const req=new Request(host+path)
  req.timeoutInterval=6;req.method=method
- req.headers={apikey,'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token,Prefer:'return=representation'}:{})}
+ req.headers={apikey,'Cache-Control':'no-cache','Content-Type':'application/json',...(token?{Authorization:'Bearer '+token,Prefer:'return=representation'}:{})}
  if(body)req.body=JSON.stringify(body)
  let data=await req.loadJSON()
  if(req.response.statusCode>=300)throw Error('请求失败 '+req.response.statusCode)
@@ -179,10 +179,10 @@ function draw(rows,small){
  widget.setPadding(0,0,0,0)
  widget.backgroundColor=color(dark?'292826':'f1f7fa')
  widget.backgroundImage=dc.getImage()
- widget.refreshAfterDate=new Date(Date.now()+15*60000)
+ widget.refreshAfterDate=new Date(Date.now()+5*60000)
 
  if(small&&config.runsInWidget){
- if(String(args.widgetParameter||'').trim().toLowerCase()==='fast'){
+ if(String(args.widgetParameter||'').trim().toLowerCase()!=='direct'){
  widget.url='shortcuts://run-shortcut?name=SulisWater&input=text&text='+encodeURIComponent('sulis-water-'+tapKey())
  return widget
  }
@@ -193,9 +193,11 @@ function draw(rows,small){
 }
 async function main(){
  if(!config.runsInWidget&&args.shortcutParameter!=null){
- const input=String(args.shortcutParameter).trim()
+ const value=args.shortcutParameter
+ const input=String(Array.isArray(value)&&value.length===1?value[0]:value).trim()
  if(!input.startsWith('sulis-water-'))throw Error('请将运行脚本的参数设为快捷指令输入')
- return await tap(input.slice('sulis-water-'.length))
+ await tap(input.slice('sulis-water-'.length))
+ return
  }
  if(inApp&&!config.runsInWidget){
  const token=URLScheme.parameter('sulisWater')

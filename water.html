@@ -1,11 +1,11 @@
 <!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>今日饮水 · Sulis</title>
 <style>body{max-width:480px;margin:6vh auto;padding:22px;background:#f2efe9;color:#423830;font:16px/1.8 system-ui}button{display:block;background:#345d54;color:white;border:0;padding:14px 18px;border-radius:16px;width:100%;font-size:16px}textarea{width:100%;height:160px}small{letter-spacing:2px}li{padding:5px}a{color:inherit}</style>
-<small>SULIS · MY LIFE</small><h1>今日饮水 · 暖灰彩色 1.4</h1><button disabled>正在加载</button><textarea hidden readonly></textarea>
-<ol><li>打开 Scriptable 中现有的饮水脚本，保留原名，全选替换内容并保存。</li><li>桌面小号组件继续选择此脚本。轻点一次记 200 ml，原有快捷指令参数保持不变。</li></ol><a href="Sulis.js?v=140">查看脚本源文件</a>
+<small>SULIS · MY LIFE</small><h1>今日饮水 · 快捷饮水 1.4.4</h1><button disabled>正在加载</button><textarea hidden readonly></textarea>
+<ol><li>在 Scriptable 中将此脚本粘贴到 Untitled Script，保留名字并保存。已有账号直接沿用。</li><li>快捷指令 SulisWater 先「前往主屏幕」，再运行 Untitled Script。展开蓝色箭头，Text Input 仅传「快捷指令输入」，关闭「运行时打开」「运行时显示」和 Allow Long Running。</li><li>长按小号水杯 → 编辑小组件 → Script 选择 Untitled Script，Parameter 填 fast。只点桌面水杯测试一次，再检查网页饮水明细。</li></ol><p>无需改 Daily Water Tracker。首次使用可能需要授权。未安装 SulisWater 时可填 direct 改回前台模式。桌面显示由系统刷新。</p><a href="Sulis.js?v=144">查看脚本源文件</a>
 <script>
 const b=document.querySelector('button'),box=document.querySelector('textarea')
-fetch('Sulis.js?v=140',{cache:'no-store'}).then(r=>r.text()).then(s=>{
- if(!s.includes('暖灰彩色 1.4'))throw Error()
+fetch('Sulis.js?v=144',{cache:'no-store'}).then(r=>r.text()).then(s=>{
+ if(!s.includes('快捷饮水 1.4.4'))throw Error()
  b.disabled=false;b.textContent='复制小号组件脚本'
  b.onclick=async()=>{try{await navigator.clipboard.writeText(s);b.textContent='已复制，只替换小号脚本'}catch{box.hidden=false;box.value=s;box.select();b.textContent='请长按下方内容全选并复制'}}
 }).catch(()=>b.textContent='请刷新或打开下方源文件')

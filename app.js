@@ -265,7 +265,7 @@ function settings(){
  await request('/auth/v1/logout',{},'POST',session.access_token)
  localStorage.removeItem(key+'-before11');localStorage.removeItem(key+'-before12');localStorage.removeItem(key);setSession(null)
  }):'<p>本机试用区与账号隔离。登录前请先导出，登录后导入。仅在个人设备保存数据。</p>'+btn('登录',()=>auth(false),'active')+btn('注册',()=>auth(true))))+widgetHelp()+
- card('数据管理 · V1.4.3',(localStorage.getItem(key+'-before12')?btn('导出首次修改前快照',()=>backup(JSON.parse(localStorage.getItem(key+'-before12')).rows)):'')+btn('导出备份',()=>backup())+btn('导入 / 恢复',imports)+btn('清空记录',()=>{if(prompt('会同步清空当前空间。请输入「清空」')==='清空')save([])}))
+ card('数据管理 · V1.4.4',(localStorage.getItem(key+'-before12')?btn('导出首次修改前快照',()=>backup(JSON.parse(localStorage.getItem(key+'-before12')).rows)):'')+btn('检查更新',()=>checkBuild(true))+btn('导出备份',()=>backup())+btn('导入 / 恢复',imports)+btn('清空记录',()=>{if(prompt('会同步清空当前空间。请输入「清空」')==='清空')save([])}))
 }
 document.onclick=async e=>{let b=e.target.closest('[data-i]');if(b)try{await actions[b.dataset.i]()}catch(err){alert(err.message)}}
 document.body.classList.toggle('dark',localStorage.mode?localStorage.mode==='dark':matchMedia('(prefers-color-scheme: dark)').matches)
@@ -668,7 +668,7 @@ function widgetPrefs(){
  })
 }
 function widgetHelp(){
- return card('iPhone 小组件','<p><a href="./life.html?v=140" target="_blank" rel="noopener">中号生活足迹 · 安装与配置</a></p>'+btn('选择生活足迹展示项',widgetPrefs)+btn('复制今日饮水脚本',async()=>{let r=await fetch('./Sulis.js?v=140');if(!r.ok)throw Error('请联网后重试');let code=await r.text();if(!code.includes('暖灰彩色 1.4'))throw Error('脚本不可用');try{await navigator.clipboard.writeText(code);alert('已复制，在 Scriptable 中替换原饮水脚本并保存')}catch{modal('全选并复制',[['code','脚本',code,'area']],()=>{})}})+'<p>使用同一账号。小号每次记录 200 ml，系统决定组件刷新时间。</p>')
+ return card('iPhone 小组件','<p><a href="./life.html?v=140" target="_blank" rel="noopener">中号生活足迹 · 安装与配置</a></p>'+btn('选择生活足迹展示项',widgetPrefs)+btn('复制今日饮水脚本',async()=>{let r=await fetch('./Sulis.js?v=144');if(!r.ok)throw Error('请联网后重试');let code=await r.text();if(!code.includes('快捷饮水 1.4.4'))throw Error('脚本不可用');try{await navigator.clipboard.writeText(code);alert('已复制，在 Scriptable 中替换原饮水脚本并保存')}catch{modal('全选并复制',[['code','脚本',code,'area']],()=>{})}})+'<p><a href="./water.html?v=144" target="_blank" rel="noopener">饮水快捷指令配置</a> · 每次 200 ml，系统决定组件刷新时间。</p>')
 }
 let lastDay=today()
 function pulse(){
@@ -786,7 +786,25 @@ pulse()
 addEventListener('online',()=>sync())
 addEventListener('storage',e=>{if(e.key==='sulisSession'||e.key===key){pendingStorage=true;resume()}})
 setInterval(()=>{if(!document.hidden&&!dialog.open)sync()},30000)
-if('serviceWorker'in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(()=>{})
+async function checkBuild(manual=false){
+ try{
+ const reg=await navigator.serviceWorker.getRegistration()
+ if(!reg)throw Error()
+ await reg.update()
+ if(manual)alert(reg.installing||reg.waiting?'正在更新，完成后请点击顶部提示。':$('#upgrade').hidden?'未发现新的安装包。':'点击顶部提示打开新版。')
+ }catch{if(manual)alert('暂时无法检查更新，请联网后重试。')}
+}
+if('serviceWorker'in navigator&&location.protocol!=='file:'){
+ const sw=navigator.serviceWorker
+ const showBuild=e=>{if(e.data?.sulisBuild&&e.data.sulisBuild!=='144')$('#upgrade').hidden=false}
+ const inspect=()=>sw.controller?.postMessage('sulis-build')
+ sw.addEventListener('message',showBuild)
+ sw.addEventListener('controllerchange',inspect)
+ $('#upgrade').onclick=()=>{if(dialog.open||busy||session&&db.dirty)return alert('请先保存修改并完成同步。');location.reload()}
+ sw.register('./sw.js',{updateViaCache:'none'}).then(inspect).catch(()=>{})
+ let previous=Date.now()
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden){inspect();if(Date.now()-previous>60000){previous=Date.now();checkBuild()}}})
+}
 
 function expenseRing(rows){
  const colors=['#496e66','#8d83ad','#d58953','#c47c79','#bb7797','#7099af','#969690']
